@@ -44,8 +44,11 @@ const run = await search.execute({ operation: 'run', parameters: { query: 'x' } 
 check('run forwards params', run === 'ran:x')
 
 let threw = false
-try { await search.execute({ operation: 'run' }, {}) } catch { threw = true }
-check('missing required params throws', threw)
+let msg = ''
+try { await search.execute({ operation: 'run' }, {}) } catch (err) { threw = true; msg = String(err) }
+check('missing params throws', threw)
+check('error message points to run + parameters', msg.includes('run'))
+check('error message includes full help', msg.includes('Parameters:'))
 
 console.log(ok ? '\nRESULT: PASS' : '\nRESULT: FAIL')
 process.exit(ok ? 0 : 1)

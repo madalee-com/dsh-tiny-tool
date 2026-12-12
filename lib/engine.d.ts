@@ -4,6 +4,10 @@ export type ToolSchema = {
     description: string;
     parameters: Record<string, unknown>;
     execute?: (args: unknown, exec: unknown) => Promise<unknown>;
+    output?: {
+        schema: unknown;
+        render: (args: unknown, value: unknown) => unknown;
+    };
 };
 export interface TinyToolConfig {
     /** Tool names to keep fully visible (no envelope). */

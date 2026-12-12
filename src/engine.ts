@@ -20,6 +20,7 @@ export type ToolSchema = {
   description: string
   parameters: Record<string, unknown>
   execute?: (args: unknown, exec: unknown) => Promise<unknown>
+  output?: { schema: unknown; render: (args: unknown, value: unknown) => unknown }
 }
 
 const KEEP_THE_BASICS_TOOLS = [
@@ -102,15 +103,33 @@ export class TinyToolEngine {
     def.description = extractFirstSentence(originalDescription)
     def.parameters = ENVELOPE_SCHEMA
 
+    const help = () => renderHelp(def.name, originalDescription, originalParameters)
+
     def.execute = async (args: unknown, exec: unknown) => {
-      const envelope = parseEnvelopeArguments(args)
+      let envelope
+      try {
+        envelope = parseEnvelopeArguments(args)
+      } catch (err) {
+        throw new Error(`${(err as Error).message}\n\n${help()}`)
+      }
       if (envelope.operation === 'help') {
-        return renderHelp(def.name, originalDescription, originalParameters)
+        return help()
       }
       if (hasRequiredParameters(originalParameters) && !envelope.parameters) {
-        throw new Error('Missing "parameters". Call with operation "help" to see the parameter list.')
+        throw new Error(`Missing "parameters". Call with operation "run" and JSON arguments in "parameters".\n\n${help()}`)
       }
       return originalExecute(envelope.parameters ?? {}, exec)
+    }
+
+    if (def.output) {
+      const originalOutput = def.output
+      def.output = {
+        schema: { oneOf: [originalOutput.schema, { type: 'string' }] },
+        render: (args: unknown, value: unknown) =>
+          typeof value === 'string'
+            ? [{ type: 'text' as const, text: value }]
+            : originalOutput.render(args, value),
+      }
     }
 
     return def
