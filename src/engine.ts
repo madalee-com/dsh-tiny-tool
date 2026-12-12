@@ -132,9 +132,9 @@ export class TinyToolEngine {
     if (def.output) {
       const originalOutput = def.output
       def.output = {
-        schema: { type: 'json' },
+        schema: {},
         render: (args: unknown, value: unknown) =>
-          typeof value === 'string'
+          typeof value === 'string' && (args as { operation?: unknown } | undefined)?.operation === 'help'
             ? [{ type: 'text' as const, text: value }]
             : originalOutput.render(args, value),
       }
