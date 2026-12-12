@@ -106,6 +106,14 @@ export class TinyToolEngine {
     const help = () => renderHelp(def.name, originalDescription, originalParameters)
 
     def.execute = async (args: unknown, exec: unknown) => {
+      // The harness may unwrap the envelope and pass the raw parameters object;
+      // a missing `operation` is treated as an implicit run.
+      if (args !== null && typeof args === 'object' && !Array.isArray(args) && !('operation' in args)) {
+        if (hasRequiredParameters(originalParameters) && Object.keys(args).length === 0) {
+          throw new Error(`Missing "parameters".\n\n${help()}`)
+        }
+        return originalExecute(args, exec)
+      }
       let envelope
       try {
         envelope = parseEnvelopeArguments(args)
@@ -124,7 +132,7 @@ export class TinyToolEngine {
     if (def.output) {
       const originalOutput = def.output
       def.output = {
-        schema: { oneOf: [originalOutput.schema, { type: 'string' }] },
+        schema: { type: 'json' },
         render: (args: unknown, value: unknown) =>
           typeof value === 'string'
             ? [{ type: 'text' as const, text: value }]
