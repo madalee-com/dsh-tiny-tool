@@ -1,6 +1,6 @@
 {
   "name": "dsh-tiny-tool",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Slim tool schemas in the system prompt to a trimmed description plus a uniform run/help envelope",
   "type": "module",
   "main": "lib/index.js",
