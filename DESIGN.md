@@ -2,24 +2,44 @@
 
 ## Overview
 
-`dsh-tiny-tool` is a DSH plugin that reduces context token usage by hiding tool/MCP descriptions from the system prompt. Full schemas are preserved in-memory and exposed on-demand via two bridge tools: `tool_describe` and `tool_search`.
+`dsh-tiny-tool` is a DSH plugin that reduces context token usage by slimming
+every non-exempt tool schema in the model-visible system prompt down to a
+trimmed description plus one uniform call shape. The model can call any tool
+immediately with best-effort JSON, or ask for its full schema with `help`.
 
 ## Problem
 
-DSH injects all tool schemas into the system prompt at assembly time. Each tool schema contains:
-- A description (often verbose)
-- A JSON Schema for parameters (nested, detailed)
-
-For profiles with many tools, this can consume hundreds or thousands of tokens before any conversation begins — tokens that could be used for actual context.
+DSH injects every tool's full description and parameter schema into the system
+prompt at assembly time. For profiles with many tools this consumes hundreds or
+thousands of tokens before the conversation begins. Hiding the schemas entirely
+(old approach) forced a deny-and-retry round-trip: the model had to call a
+hidden tool, get denied, wait for re-assembly, and retry — a sequence models
+frequently fail to follow, wasting a turn.
 
 ## Solution
 
-Replace every tool schema in the model-visible system prompt with a minimal stub:
+Replace each non-exempt tool's model-visible schema with a uniform envelope:
+
 ```json
-{ "name": "<tool-name>", "description": "", "parameters": { "type": "object", "properties": {} } }
+{
+  "name": "<real tool name>",
+  "description": "<first sentence>",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "operation": { "type": "string", "enum": ["run", "help"] },
+      "parameters": { "type": "object" }
+    },
+    "required": ["operation"]
+  }
+}
 ```
 
-The full schemas remain in-memory and are accessible via bridge tools when the model needs them.
+The real tool definition is rewritten in place: its `execute` becomes an
+interpreter that parses the envelope and either returns help text (`help`) or
+forwards the parsed JSON to the original tool (`run`). The original definition
+is captured in a closure, so `run` always reaches the real tool with its real
+arguments.
 
 ## Architecture
 
@@ -27,151 +47,68 @@ The full schemas remain in-memory and are accessible via bridge tools when the m
 
 ```
 src/
-├── index.ts    # Plugin entry point, exports apply()
-├── engine.ts   # TinyToolEngine: catalog snapshot + assembly transformation
-├── bridge.ts   # Bridge tool registrations (tool_search, tool_describe)
-└── lib/        # Compiled output
+├── index.ts      # Plugin entry point, exports apply()
+├── engine.ts     # TinyToolEngine: in-place definition rewrite
+├── envelope.ts   # run/help parsing + help renderer
+└── lib/          # Compiled output
 ```
 
 ### Data Flow
 
 ```
 1. Plugin loads → TinyToolEngine constructor
-2. snapshotCatalog() captures all current tool schemas into an in-memory Map
-3. registerBridgeTools() registers tool_search and tool_describe
-4. assemble() waterfall hook transforms every system prompt assembly:
-   - For most tools: replace with stub
-   - For exemptTools: keep full schema
+2. envelopeCatalog() walks ctx.tools definitions
+3. For each non-exempt tool: rewrite definition in place
+   - description → first sentence
+   - parameters → ENVELOPE_SCHEMA
+   - execute → interpreter (help | run → original execute)
+4. tools/change hook re-runs envelopeCatalog() for late registrations
 ```
 
-### Key Classes
+### Exemptions
 
-#### TinyToolEngine
-
-```ts
-class TinyToolEngine {
-  private ctx: Context
-  private catalog: Map<string, CatalogEntry>
-  private exemptTools: Set<string>
-
-  constructor(ctx: Context, config: TinyToolConfig = {})
-  snapshotCatalog(): void
-  describe(name: string): ToolSchema | undefined
-  search(query: string): string[]
-  assemble(assembly: PromptAssembly, _scope?: unknown): Promise<PromptAssembly>
-}
-```
-
-**`snapshotCatalog()`** — Runs once at construction. Iterates `ctx.tools.schemas(undefined)` and stores each tool's full schema in the catalog Map. Subsequent tool additions are not captured (they'll be visible only through the normal registry).
-
-**`assemble()`** — The core transformation. Maps over all catalog entries:
-- Exempted tools: return full schema (`{ name, description, parameters }`)
-- All others: return stub (`{ name, description: '', parameters: { type: 'object', properties: {} } }`)
-
-**`describe(name)`** — Used by `tool_describe`. Returns the full schema from the catalog, or `undefined` if unknown.
-
-**`search(query)`** — Used by `tool_search`. Case-insensitive substring match against both tool names and descriptions.
-
-#### Bridge Tools
-
-**`tool_search(query: string): string[]`**
-- Returns matching tool names
-- Searches both `entry.name` and `entry.description`
-- Result injected into context for later turns
-
-**`tool_describe(name: string): ToolSchema | { error: string }`**
-- Returns full schema for one tool
-- Returns error JSON if tool not found
-- Makes the tool "warm" (visible) after execution
-
-### Configuration
-
-```ts
-interface TinyToolConfig {
-  /** Tool names to keep fully visible (do not hide descriptions). */
-  exemptTools?: string[]
-}
-```
-
-Example:
-```yaml
-- insert:
-    - id: tiny-tool
-      name: 'dsh-tiny-tool'
-      config:
-        exemptTools:
-          - bash
-          - read
-          - write
-```
+`exemptTools` (names), `exemptPrefixes` (name prefixes), and `keepTheBasics`
+(a fixed basic-tool set, on by default) keep tools fully visible — they are
+never rewritten.
 
 ## Design Decisions
 
-### Why no execution bridge?
+### Why in-place rewrite instead of a projection layer?
 
-The model can call tools through the normal mechanism even when descriptions are hidden. It just won't see parameter details. If it needs them, it calls `tool_describe(name)` to reveal the schema, then calls the tool directly. No separate execution bridge is needed.
+The registry is the single source of truth for what the model sees and what
+executes. Rewriting the definition keeps presentation and execution consistent
+without a second projection path, and `tools/change` naturally picks up late
+registrations.
 
-### Why substring search instead of full-text?
+### Why `run` forwards JSON instead of re-validating?
 
-Simple substring matching is fast and sufficient for tool discovery. The catalog is typically <100 entries, so performance is not a concern. Full-text search would add complexity without meaningful benefit.
+The envelope carries opaque JSON. Forwarding it to the original tool lets that
+tool's own schema produce the validation error, which already guides the retry.
+Re-validating in the wrapper would duplicate the tool's contract and drift.
 
-### Why store in a Map?
+### Why no deny-and-retry?
 
-- O(1) lookup for `describe()`
-- Preserves insertion order for deterministic output
-- Easy to iterate for `search()` and `assemble()`
-
-### Why stub parameters as `{ type: 'object', properties: {} }`?
-
-JSON Schema requires a valid schema even for empty parameters. This stub is minimal but syntactically correct, avoiding validation errors while conveying "no parameters expected".
-
-### Why case-insensitive search?
-
-Users may type tool names in any case. Case-insensitive matching improves discoverability without significant cost.
+The old hidden-tool approach denied the first call and relied on the model to
+retry after re-assembly. That round-trip is the exact failure mode this version
+removes; `help` gives the model the schema in one call.
 
 ## Token Savings
 
-**Before:** Each tool adds ~50-200 tokens (description + parameters schema)
-**After:** Each tool adds ~10-20 tokens (name only stub)
-
-For a profile with 50 tools averaging 100 tokens each:
-- Before: ~5000 tokens
-- After: ~500-1000 tokens
-- **Savings: ~4000-75% reduction**
+Per tool: full schema (~50–200 tokens) → envelope (~15–25 tokens). For a
+profile with 50 tools averaging 100 tokens each: ~5000 → ~750–1250 tokens.
 
 ## Limitations
 
-1. **Static snapshot** — Tools added after plugin load are not captured in the catalog. They remain visible through the normal registry.
-2. **No partial hiding** — A tool is either fully hidden or fully visible (via `exemptTools`).
-3. **Bridge tools add ~50 tokens each** — The three bridge tools themselves have schemas, but this is negligible compared to the savings.
+1. **Envelope is uniform** — every tool shares one call shape; the model must
+   use `help` to learn a tool's real parameters.
+2. **`run` does not validate** — argument errors surface from the original
+   tool, not the wrapper.
+3. **Late registrations** — handled via `tools/change`, but a tool registered
+   during the same tick as plugin load may be enveloped only on the next change
+   event.
 
-## Extension Points
+## License
 
-- **Custom search** — Override `search()` for fuzzy matching or AI-ranked results
-- **Conditional hiding** — Add logic to `assemble()` for context-aware stubbing (e.g., hide based on agent scope)
-- **Dynamic catalog** — Listen for tool registration events to update the snapshot
-
-## Dependencies
-
-| Package | Purpose |
-|---------|---------|
-| `@deepseek-ai/cordis` | Plugin context, lifecycle |
-| `@deepseek-ai/dsh-tools` | `defineTool()`, tool registry |
-| `@deepseek-ai/dsh-llm` | `ToolSchema` type |
-| `@deepseek-ai/dsh-system-prompt` | `PromptAssembly` type |
-
-## File Structure
-
-```
-dsh-tiny-tool/
-├── src/
-│   ├── index.ts      # Plugin entry, apply() export
-│   ├── engine.ts     # TinyToolEngine class
-│   └── bridge.ts     # registerBridgeTools()
-├── lib/              # Compiled JS + .d.ts + maps
-├── cordis.patch.yml  # Bundle patch config
-├── package.json      # Package manifest
-├── tsconfig.json     # TypeScript config
-├── README.md         # Usage documentation
-└── DESIGN.md         # This document
-```
+MIT
+</parameter>
+</content>

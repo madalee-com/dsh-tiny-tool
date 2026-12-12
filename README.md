@@ -1,16 +1,35 @@
 # dsh-tiny-tool
 
-Hide all tool/MCP descriptions from the DSH system prompt. Exposes them on demand via bridge tools.
+Slim every non-exempt tool schema in the DSH system prompt down to a trimmed
+description plus one uniform call shape, so the model spends far fewer tokens on
+tool discovery and always knows how to call any tool.
 
 ## What it does
 
-- Replaces every tool schema in the model-visible system prompt with a minimal stub (name only, empty description)
-- Keeps full schemas in-memory
-- Provides two bridge tools:
-  - `tool_describe(name)` — returns the full schema for one tool
-  - `tool_search(query)` — keyword-searches the catalog, returns matching names
+Every tool the model sees is reduced to:
 
-The model can still call tools through the normal mechanism — it just won't see parameter details in the system prompt. Use `tool_describe` to reveal a schema when needed, then call the tool directly.
+```json
+{
+  "name": "<real tool name>",
+  "description": "<first sentence of the real description>",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "operation": { "type": "string", "enum": ["run", "help"] },
+      "parameters": { "type": "object" }
+    },
+    "required": ["operation"]
+  }
+}
+```
+
+- `operation: "run"` — forwards the JSON in `parameters` to the real tool's
+  arguments. Wrong arguments fail with the tool's own validation error.
+- `operation: "help"` — returns the tool's full description, its real parameter
+  schema, and a one-line example call. A man page, one call away.
+
+No extra bridge tools, no deny-and-retry round-trip: the model can call any
+tool immediately with best-effort JSON, or ask `help` first.
 
 ## Installation
 
@@ -52,9 +71,10 @@ Add the cordis patch directly to your profile's `cordis.patch.yml` (e.g. `~/.dsh
           - write
 ```
 
-Tools in `exemptTools` will keep their full descriptions and parameters in the system prompt.
+Tools in `exemptTools` keep their full descriptions and parameters — they are
+not wrapped in the envelope.
 
-You can also use `exemptPrefixes` to exempt all tools matching a name prefix:
+`exemptPrefixes` exempts every tool whose name starts with a listed prefix:
 
 ```yaml
 config:
@@ -62,10 +82,19 @@ config:
     - gitea_
 ```
 
-**Subagent detection**: Tool schemas are automatically preserved (not minified) when the plugin runs in a subagent context. This is detected by checking `agent.options.subagentDepth` or `agent.session.header.delegationDepth` — if either is > 0, the agent is a subagent child and full tool schemas are used.
+`keepTheBasics` (default `true`) keeps a fixed set of basic tools (`bash`,
+`read`, `write`, `edit`, `glob`, `grep`, `present`, `skill`, `todo_write`,
+`ask_user_question`) fully visible. Set it to `false` to envelope everything
+that is not explicitly exempted.
 
 ## Building
 
 ```bash
+npm install
 npm run build
+npm run verify
 ```
+
+## License
+
+MIT

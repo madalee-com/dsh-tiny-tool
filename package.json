@@ -1,7 +1,7 @@
 {
   "name": "dsh-tiny-tool",
-  "version": "0.1.15",
-  "description": "Hide all tool/MCP descriptions from the system prompt; expose them on demand via tool_describe",
+  "version": "0.2.0",
+  "description": "Slim tool schemas in the system prompt to a trimmed description plus a uniform run/help envelope",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
