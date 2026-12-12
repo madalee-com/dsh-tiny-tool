@@ -6,16 +6,8 @@
 export const ENVELOPE_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
-    operation: {
-      type: 'string',
-      enum: ['run', 'help'],
-      required: true,
-      description: 'run: invoke the tool with the JSON arguments in "parameters". help: show this tool\'s full description and parameter list.',
-    },
-    parameters: {
-      type: 'object',
-      description: 'JSON arguments for the tool. Call with operation "help" first to see the parameter list.',
-    },
+    operation: { type: 'string', enum: ['run', 'help'], required: true },
+    parameters: { type: 'object' },
   },
   required: ['operation'],
 }
