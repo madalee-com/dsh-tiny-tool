@@ -1,8 +1,8 @@
-// dsh-tiny-tool engine: rewrites managed tool definitions in place so every
-// non-exempt tool is shown under its real name with a trimmed description and
-// a uniform `{ operation: run|help, parameters }` envelope. `run` forwards the
-// JSON parameters to the original tool; `help` returns the original description
-// and parameter list.
+// dsh-tiny-tool engine: rewrites managed tool definitions at schema-project
+// time so every non-exempt tool is shown under its real name with a trimmed
+// description and a uniform `{ operation: run|help, parameters }` envelope.
+// `run` forwards the JSON parameters to the original tool; `help` returns the
+// original description and parameter list.
 // @module dsh-tiny-tool/engine
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -11,9 +11,9 @@ import {
   ENVELOPE_SCHEMA,
   parseEnvelopeArguments,
   renderHelp,
-  hasRequiredParameters,
   extractFirstSentence,
 } from './envelope.js'
+import { hasRequiredParameters } from './envelope.js'
 
 export type ToolSchema = {
   name: string
@@ -55,8 +55,6 @@ export class TinyToolEngine {
   private readonly exemptTools = new Set<string>()
   private readonly exemptPrefixes = new Set<string>()
   private readonly keepTheBasics: boolean
-  /** Names of definitions already enveloped this session. */
-  private readonly enveloped = new Set<string>()
 
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
@@ -67,55 +65,47 @@ export class TinyToolEngine {
       for (const prefix of config.exemptPrefixes) this.exemptPrefixes.add(prefix)
     }
     this.keepTheBasics = config.keepTheBasics !== false
-    this.envelopeCatalog()
-    // Envelope tools registered after apply().
-    ;(ctx.on as any)('tools/change', () => this.envelopeCatalog())
+    this.patchDefinitions()
   }
 
   /**
-   * Access the raw (unwrapped) ToolsService through the traceable proxy and
-   * envelope every managed definition in place: trimmed description, envelope
-   * parameters, and a run/help interpreter wrapping the original execute.
+   * Wrap the raw ToolsService's `definitions()` projection (reached through
+   * the traceable proxy's `symbols.original`) so every managed definition is
+   * enveloped at project time: trimmed description, envelope parameters, and
+   * a run/help interpreter wrapping the original execute. Wrapping at call
+   * time covers tools registered after plugin load without extra hooks.
    */
-  private envelopeCatalog(): void {
+  private patchDefinitions(): void {
     const toolsProxy = (this.ctx as any).tools
     const rawTools = toolsProxy?.[symbols.original] ?? toolsProxy
     if (!rawTools || typeof rawTools.definitions !== 'function') return
 
-    let defs: unknown
-    try {
-      defs = rawTools.definitions(undefined)
-    } catch {
-      return // best-effort; definitions() may fail from a child fiber
-    }
-    if (!Array.isArray(defs)) return
-
-    for (const def of defs as ToolSchema[]) {
-      if (!def?.name || def.name.startsWith('use_')) continue
-      if (this.isExempt(def.name)) continue
-      if (this.enveloped.has(def.name)) continue
-      this.envelope(def)
+    const originalDefinitions = rawTools.definitions.bind(rawTools)
+    rawTools.definitions = (scope: unknown, toolSet: unknown) => {
+      const defs = originalDefinitions(scope, toolSet)
+      if (!Array.isArray(defs)) return defs
+      return defs.map((def: ToolSchema) => this.envelope(def))
     }
   }
 
   /**
-   * Replace a definition's presentation and execute in place. The original
-   * execute is captured so `run` can forward the parsed parameters to it.
+   * Envelope one definition in place: the executor reads the same mutated
+   * object, so `run` reaches the original tool with its real arguments.
    */
-  private envelope(def: ToolSchema): void {
-    const name = def.name
+  private envelope(def: ToolSchema): ToolSchema {
+    if (!def?.name || def.name.startsWith('use_') || this.isExempt(def.name)) return def
     const originalExecute = def.execute
-    if (typeof originalExecute !== 'function') return
+    if (typeof originalExecute !== 'function') return def
+
     const originalDescription = def.description ?? ''
     const originalParameters = def.parameters ?? {}
-
     def.description = extractFirstSentence(originalDescription)
     def.parameters = ENVELOPE_SCHEMA
 
     def.execute = async (args: unknown, exec: unknown) => {
       const envelope = parseEnvelopeArguments(args)
       if (envelope.operation === 'help') {
-        return renderHelp(name, originalDescription, originalParameters)
+        return renderHelp(def.name, originalDescription, originalParameters)
       }
       if (hasRequiredParameters(originalParameters) && !envelope.parameters) {
         throw new Error('Missing "parameters". Call with operation "help" to see the parameter list.')
@@ -123,7 +113,7 @@ export class TinyToolEngine {
       return originalExecute(envelope.parameters ?? {}, exec)
     }
 
-    this.enveloped.add(name)
+    return def
   }
 
   /** True when a tool name should stay fully visible. */

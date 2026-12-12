@@ -1,9 +1,10 @@
 import assert from 'node:assert'
 import { TinyToolEngine } from '../lib/engine.js'
 
-// Behavioral check for the in-place envelope rewrite: non-exempt tools get
-// trimmed description + {operation,parameters} envelope; exempt/keep-the-basics
-// tools keep their full schema; the execute wrapper forwards run params.
+// Behavioral check for the call-time envelope rewrite: projecting definitions
+// through the engine wraps managed tools (trimmed description + {operation,
+// parameters}); exempt/keep-the-basics tools keep their full schema; the
+// execute wrapper forwards run params.
 
 const searchSchema = { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }
 const exemptSchema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }
@@ -17,15 +18,17 @@ const defs = [
 const ctx = { tools: { definitions: () => defs }, on: () => {} }
 const engine = new TinyToolEngine(ctx, { keepTheBasics: true, exemptTools: ['dtt_exempt'] })
 
+const projected = ctx.tools.definitions()
+
 let ok = true
 const check = (label, cond) => {
   console.log(cond ? 'OK:' : 'FAIL:', label)
   if (!cond) ok = false
 }
 
-const search = defs.find(t => t.name === 'web_search')
-const exempt = defs.find(t => t.name === 'dtt_exempt')
-const bash = defs.find(t => t.name === 'bash')
+const search = projected.find(t => t.name === 'web_search')
+const exempt = projected.find(t => t.name === 'dtt_exempt')
+const bash = projected.find(t => t.name === 'bash')
 
 check('search description trimmed', search.description === 'Search the web.')
 check('search parameters is envelope', !!search.parameters.properties.operation && !!search.parameters.properties.parameters)

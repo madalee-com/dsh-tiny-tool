@@ -24,18 +24,18 @@ export declare class TinyToolEngine {
     private readonly exemptTools;
     private readonly exemptPrefixes;
     private readonly keepTheBasics;
-    /** Names of definitions already enveloped this session. */
-    private readonly enveloped;
     constructor(ctx: Context, config?: TinyToolConfig);
     /**
-     * Access the raw (unwrapped) ToolsService through the traceable proxy and
-     * envelope every managed definition in place: trimmed description, envelope
-     * parameters, and a run/help interpreter wrapping the original execute.
+     * Wrap the raw ToolsService's `definitions()` projection (reached through
+     * the traceable proxy's `symbols.original`) so every managed definition is
+     * enveloped at project time: trimmed description, envelope parameters, and
+     * a run/help interpreter wrapping the original execute. Wrapping at call
+     * time covers tools registered after plugin load without extra hooks.
      */
-    private envelopeCatalog;
+    private patchDefinitions;
     /**
-     * Replace a definition's presentation and execute in place. The original
-     * execute is captured so `run` can forward the parsed parameters to it.
+     * Envelope one definition in place: the executor reads the same mutated
+     * object, so `run` reaches the original tool with its real arguments.
      */
     private envelope;
     /** True when a tool name should stay fully visible. */
