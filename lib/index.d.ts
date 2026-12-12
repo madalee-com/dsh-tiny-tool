@@ -1,9 +1,9 @@
 /**
- * dsh-tiny-tool: Hide all tool/MCP descriptions from the system prompt.
- *
- * When loaded, this plugin replaces every tool schema in the model-visible
- * system prompt with a minimal stub (name only). The full schemas are kept
- * in-memory and re-exposed to the model once its `use_<name>` proxy is called.
+ * dsh-tiny-tool: slim every non-exempt tool schema in the model-visible system
+ * prompt down to a trimmed description plus a uniform
+ * `{ operation: run|help, parameters }` envelope. `run` forwards the JSON
+ * parameters to the real tool; `help` returns the original description and
+ * parameter list.
  *
  * Configurable via settings namespace `tiny-tool-config`.
  *
@@ -20,16 +20,16 @@ export declare const TINY_TOOL_SETTINGS_NS = "tiny-tool-config";
 export declare const TinyToolConfigSchema: z<Schemastery.ObjectS<NoInfer<{
     exemptTools: z<string[], string[], "plain">;
     exemptPrefixes: z<string[], string[], "plain">;
-    emptyParameters: z<boolean, boolean, "defined">;
+    keepTheBasics: z<boolean, boolean, "defined">;
 }>>, Schemastery.ObjectT<NoInfer<{
     exemptTools: z<string[], string[], "plain">;
     exemptPrefixes: z<string[], string[], "plain">;
-    emptyParameters: z<boolean, boolean, "defined">;
+    keepTheBasics: z<boolean, boolean, "defined">;
 }>>, "plain">;
 /**
- * Apply the plugin: snapshot the full tool catalog, wrap ToolsService so managed
- * tools project trimmed schemas to the model, hook tools/pre-execute for
- * reveal-on-call, and register settings for UI config.
+ * Apply the plugin: envelope every managed tool definition in place (trimmed
+ * description, uniform run/help parameters, forwarding execute), and register
+ * settings for UI config.
  * @param ctx - the plugin context.
  * @param config - plugin configuration (see TinyToolConfig).
  * @returns the engine instance.

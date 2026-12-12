@@ -2,7 +2,8 @@
 export declare const ENVELOPE_SCHEMA: Record<string, unknown>;
 export interface EnvelopeArguments {
     operation: 'run' | 'help';
-    parameters: Record<string, unknown>;
+    /** Undefined when the model omitted "parameters"; the engine defaults it. */
+    parameters?: Record<string, unknown>;
 }
 /**
  * Parse the model's envelope arguments. Throws Error with model-facing

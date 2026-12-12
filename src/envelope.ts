@@ -22,7 +22,8 @@ export const ENVELOPE_SCHEMA: Record<string, unknown> = {
 
 export interface EnvelopeArguments {
   operation: 'run' | 'help'
-  parameters: Record<string, unknown>
+  /** Undefined when the model omitted "parameters"; the engine defaults it. */
+  parameters?: Record<string, unknown>
 }
 
 /**
@@ -40,7 +41,7 @@ export function parseEnvelopeArguments(args: unknown): EnvelopeArguments {
   }
   const parameters = record.parameters
   if (parameters === undefined || parameters === null) {
-    return { operation, parameters: {} }
+    return { operation }
   }
   if (typeof parameters === 'string') {
     let parsed: unknown

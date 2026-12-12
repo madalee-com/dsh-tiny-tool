@@ -1,0 +1,48 @@
+import assert from 'node:assert'
+import { TinyToolEngine } from '../lib/engine.js'
+
+// Behavioral check for the in-place envelope rewrite: non-exempt tools get
+// trimmed description + {operation,parameters} envelope; exempt/keep-the-basics
+// tools keep their full schema; the execute wrapper forwards run params.
+
+const searchSchema = { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }
+const exemptSchema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }
+
+const defs = [
+  { name: 'web_search', description: 'Search the web. Extra detail here.', parameters: searchSchema, execute: async (args) => `ran:${args.query}` },
+  { name: 'dtt_exempt', description: 'Exempted tool.', parameters: exemptSchema, execute: async (args) => `exempt:${args.a}` },
+  { name: 'bash', description: 'Run a bash command.', parameters: exemptSchema, execute: async () => 'bash' },
+]
+
+const ctx = { tools: { definitions: () => defs }, on: () => {} }
+const engine = new TinyToolEngine(ctx, { keepTheBasics: true, exemptTools: ['dtt_exempt'] })
+
+let ok = true
+const check = (label, cond) => {
+  console.log(cond ? 'OK:' : 'FAIL:', label)
+  if (!cond) ok = false
+}
+
+const search = defs.find(t => t.name === 'web_search')
+const exempt = defs.find(t => t.name === 'dtt_exempt')
+const bash = defs.find(t => t.name === 'bash')
+
+check('search description trimmed', search.description === 'Search the web.')
+check('search parameters is envelope', !!search.parameters.properties.operation && !!search.parameters.properties.parameters)
+check('exempt description untouched', exempt.description === 'Exempted tool.')
+check('exempt parameters untouched', JSON.stringify(exempt.parameters) === JSON.stringify(exemptSchema))
+check('bash (keepTheBasics) untouched', JSON.stringify(bash.parameters) === JSON.stringify(exemptSchema))
+
+const help = await search.execute({ operation: 'help' }, {})
+check('help returns full description', help.includes('Search the web. Extra detail here.'))
+check('help includes run example', help.includes('{"operation": "run"'))
+
+const run = await search.execute({ operation: 'run', parameters: { query: 'x' } }, {})
+check('run forwards params', run === 'ran:x')
+
+let threw = false
+try { await search.execute({ operation: 'run' }, {}) } catch { threw = true }
+check('missing required params throws', threw)
+
+console.log(ok ? '\nRESULT: PASS' : '\nRESULT: FAIL')
+process.exit(ok ? 0 : 1)

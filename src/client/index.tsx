@@ -113,8 +113,8 @@
       exemptToolsHint: string
       exemptPrefixes: string
       exemptPrefixesHint: string
-      emptyParameters: string
-      emptyParametersHint: string
+      keepTheBasics: string
+      keepTheBasicsHint: string
       save: string
       saving: string
       discard: string
@@ -132,8 +132,8 @@
       exemptToolsHint: 'Exact tool names to keep fully visible.',
       exemptPrefixes: 'Exempt Prefixes',
       exemptPrefixesHint: 'Tool name prefixes to keep fully visible (e.g. mnemon_).',
-      emptyParameters: 'Empty Tool Parameters',
-      emptyParametersHint: 'When enabled, non-exempt tools are sent with empty parameters instead of a trimmed schema.',
+      keepTheBasics: 'Keep Basic Tools',
+      keepTheBasicsHint: 'When enabled, a fixed set of basic tools keeps full parameters; all other tools use the run/help envelope.',
       save: 'Save',
       saving: 'Saving…',
       discard: 'Discard',
@@ -150,8 +150,8 @@
       exemptToolsHint: '保持完全可见的确切工具名称。',
       exemptPrefixes: '豁免前缀',
       exemptPrefixesHint: '保持完全可见的工具名前缀（如 mnemon_）。',
-      emptyParameters: '清空工具参数',
-      emptyParametersHint: '启用后，非豁免工具将以空参数发送，而非精简后的参数 schema。',
+      keepTheBasics: '保留基础工具',
+      keepTheBasicsHint: '启用后，一组固定基础工具保留完整参数；其余工具使用 run/help 信封。',
       save: '保存',
       saving: '保存中…',
       discard: '取消',
@@ -190,7 +190,7 @@
     interface ConfigState {
       exemptTools: string[]
       exemptPrefixes: string[]
-      emptyParameters: boolean
+      keepTheBasics: boolean
     }
 
     function TinyToolSettingsForm({ t, ctx }: { t: (key: string) => string; ctx: any }) {
@@ -225,12 +225,12 @@
         setDraft({
           exemptTools: Array.isArray(value?.exemptTools) ? value.exemptTools : [],
           exemptPrefixes: Array.isArray(value?.exemptPrefixes) ? value.exemptPrefixes : [],
-          emptyParameters: typeof value?.emptyParameters === 'boolean' ? value.emptyParameters : true,
+          keepTheBasics: typeof value?.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
         })
         setSaved({
           exemptTools: Array.isArray(value?.exemptTools) ? value.exemptTools : [],
           exemptPrefixes: Array.isArray(value?.exemptPrefixes) ? value.exemptPrefixes : [],
-          emptyParameters: typeof value?.emptyParameters === 'boolean' ? value.emptyParameters : true,
+          keepTheBasics: typeof value?.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
         })
       }, [status, snapshot])
 
@@ -239,7 +239,7 @@
       const dirty = !!(draft && saved && (
         JSON.stringify(draft.exemptTools) !== JSON.stringify(saved.exemptTools) ||
         JSON.stringify(draft.exemptPrefixes) !== JSON.stringify(saved.exemptPrefixes) ||
-        draft.emptyParameters !== saved.emptyParameters
+        draft.keepTheBasics !== saved.keepTheBasics
       ))
 
       const blocked = !dirty || saving || !draft || !writable || status !== 'ready'
@@ -249,7 +249,7 @@
         setErr('')
         setSaving(true)
         try {
-          const payload = { exemptTools: draft.exemptTools, exemptPrefixes: draft.exemptPrefixes, emptyParameters: draft.emptyParameters }
+          const payload = { exemptTools: draft.exemptTools, exemptPrefixes: draft.exemptPrefixes, keepTheBasics: draft.keepTheBasics }
           // Native write via the settings service (direct update/replace)
           const sctx = getService(ctx, 'settings')
           const svc = sctx ? sctx.settings : undefined
@@ -288,9 +288,9 @@
           (tag) => setField('exemptPrefixes', [...(draft?.exemptPrefixes ?? []), tag]),
           (tag) => setField('exemptPrefixes', (draft?.exemptPrefixes ?? []).filter((p: string) => p !== tag)),
         ),
-        boolField('dtt-empty-params', t('emptyParameters'), t('emptyParametersHint'),
-          draft?.emptyParameters ?? true,
-          (v: boolean) => setField('emptyParameters', v),
+        boolField('dtt-keep-basic', t('keepTheBasics'), t('keepTheBasicsHint'),
+          draft?.keepTheBasics ?? true,
+          (v: boolean) => setField('keepTheBasics', v),
         ),
         React.createElement('div', { className: 'dtt-foot' },
           err ? React.createElement('p', { className: 'dtt-failed' }, err || t('saveFailed')) : null,
