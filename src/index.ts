@@ -18,24 +18,43 @@ export const Config: z<TinyToolConfig> = z.object({
   hideToolsPatterns: z.array(z.string()).default([]),
 }).loose().volatile() as z<TinyToolConfig>
 
+function readField(source: Record<string, unknown>, key: string): unknown {
+  const field = source[key]
+  if (field !== null && typeof field === 'object' && typeof (field as { get?: unknown }).get === 'function') {
+    try {
+      const value = (field as { get: () => unknown }).get()
+      return value === undefined ? undefined : value
+    } catch {
+      return undefined
+    }
+  }
+  return field
+}
+
 /**
- * The runtime may hand `apply` a schema-backed config object whose fields are
- * reactive accessors (`.get()`) rather than plain values. Normalize to a plain
- * snapshot so the engine reads concrete values.
+ * The runtime hands `apply` a schema-backed config object: either a reactive
+ * proxy exposing `.get()` for the whole snapshot, or per-field accessors.
+ * Normalize to a plain snapshot so the engine reads concrete values.
  */
 function normalizeConfig(config: unknown): TinyToolConfig {
-  const raw = (config ?? {}) as Record<string, unknown>
-  const get = (key: string, fallback: unknown): unknown => {
-    const field = raw[key]
-    if (field !== null && typeof field === 'object' && typeof (field as { get?: unknown }).get === 'function') {
-      try {
-        const value = (field as { get: () => unknown }).get()
-        return value === undefined ? fallback : value
-      } catch {
-        return fallback
-      }
+  const cfg = config as Record<string, unknown> | null
+  let raw: Record<string, unknown> = {}
+  if (cfg && typeof cfg === 'object' && typeof (cfg as { get?: unknown }).get === 'function') {
+    try {
+      const whole = (cfg as { get: () => unknown }).get()
+      if (whole !== null && typeof whole === 'object') raw = whole as Record<string, unknown>
+    } catch {
+      // fall through to direct field reads
     }
-    return field === undefined ? fallback : field
+  }
+  if (!Object.keys(raw).length && cfg && typeof cfg === 'object') raw = cfg
+  const get = (key: string, fallback: unknown): unknown => {
+    const value = readField(raw, key)
+    if (value === undefined && cfg && typeof cfg === 'object' && cfg !== raw) {
+      const direct = readField(cfg, key)
+      if (direct !== undefined) return direct
+    }
+    return value === undefined ? fallback : value
   }
   return {
     exemptTools: get('exemptTools', []) as string[],
