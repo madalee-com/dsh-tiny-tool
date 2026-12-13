@@ -60,6 +60,8 @@ export class TinyToolEngine {
   private readonly keepTheBasics: boolean
   private readonly hiddenTools = new Set<string>()
   private readonly hiddenPatterns: RegExp[] = []
+  /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
+  private static readonly pristineDefinitions = new WeakMap<object, (scope: unknown, toolSet: unknown) => unknown>()
 
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
@@ -97,9 +99,11 @@ export class TinyToolEngine {
     const rawTools = toolsProxy?.[symbols.original] ?? toolsProxy
     if (!rawTools || typeof rawTools.definitions !== 'function') return
 
-    const originalDefinitions = rawTools.definitions.bind(rawTools)
+    const pristine = TinyToolEngine.pristineDefinitions.get(rawTools)
+      ?? rawTools.definitions.bind(rawTools)
+    TinyToolEngine.pristineDefinitions.set(rawTools, pristine)
     rawTools.definitions = (scope: unknown, toolSet: unknown) => {
-      const defs = originalDefinitions(scope, toolSet)
+      const defs = pristine(scope, toolSet)
       if (!Array.isArray(defs)) return defs
       return defs
         .filter((def: ToolSchema) => !this.isHidden(def?.name))
@@ -112,6 +116,28 @@ export class TinyToolEngine {
    * object, so `run` reaches the original tool with its real arguments.
    */
   private envelope(def: ToolSchema): ToolSchema {
+    const marked = def as ToolSchema & {
+      __tinyToolOriginal?: {
+        execute?: ToolSchema['execute']
+        description: string
+        parameters: Record<string, unknown>
+        output?: ToolSchema['output']
+      }
+    }
+    if (marked.__tinyToolOriginal) {
+      // Restore pristine fields so re-enveloping after a config change on
+      // plugin restart never nests a wrapper on top of a previous one.
+      def.execute = marked.__tinyToolOriginal.execute
+      def.description = marked.__tinyToolOriginal.description
+      def.parameters = marked.__tinyToolOriginal.parameters
+      def.output = marked.__tinyToolOriginal.output
+    }
+    marked.__tinyToolOriginal = {
+      execute: def.execute,
+      description: def.description ?? '',
+      parameters: def.parameters ?? {},
+      output: def.output,
+    }
     if (!def?.name || def.name.startsWith('use_') || this.isExempt(def.name)) return def
     const originalExecute = def.execute
     if (typeof originalExecute !== 'function') return def

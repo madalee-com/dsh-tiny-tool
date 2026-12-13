@@ -32,6 +32,8 @@ export declare class TinyToolEngine {
     private readonly keepTheBasics;
     private readonly hiddenTools;
     private readonly hiddenPatterns;
+    /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
+    private static readonly pristineDefinitions;
     constructor(ctx: Context, config?: TinyToolConfig);
     /**
      * Wrap the raw ToolsService's `definitions()` projection (reached through
