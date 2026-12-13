@@ -62,9 +62,11 @@ export class TinyToolEngine {
   private readonly hiddenPatterns: RegExp[] = []
   /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
   private static readonly pristineDefinitions = new WeakMap<object, (scope: unknown, toolSet: unknown) => unknown>()
+  private static firstProjectionLogged = false
 
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
+    console.error(`[dsh-tiny-tool] config received: ${JSON.stringify(config)}`)
     if (config.exemptTools) {
       for (const name of config.exemptTools) this.exemptTools.add(name)
     }
@@ -105,6 +107,14 @@ export class TinyToolEngine {
     rawTools.definitions = (scope: unknown, toolSet: unknown) => {
       const defs = pristine(scope, toolSet)
       if (!Array.isArray(defs)) return defs
+      if (!TinyToolEngine.firstProjectionLogged) {
+        TinyToolEngine.firstProjectionLogged = true
+        const names = defs.map((d: ToolSchema) => d?.name).filter(Boolean)
+        const kept = defs
+          .filter((d: ToolSchema) => !this.isHidden(d?.name) && this.isExempt(d?.name))
+          .map((d: ToolSchema) => d?.name)
+        console.error(`[dsh-tiny-tool] projection: ${names.length} defs, kept full: ${kept.join(', ') || '(none)'}; all: ${names.join(', ')}`)
+      }
       return defs
         .filter((def: ToolSchema) => !this.isHidden(def?.name))
         .map((def: ToolSchema) => this.envelope(def))
