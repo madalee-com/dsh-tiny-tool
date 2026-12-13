@@ -190,7 +190,10 @@
 
       React.useEffect(() => {
         const value = snapshot && snapshot.value
-        if (!value) return
+        if (!value) {
+          setDraft({ exemptTools: [], exemptPrefixes: [], hideTools: [], keepTheBasics: true })
+          return
+        }
         setDraft({
           exemptTools: Array.isArray(value.exemptTools) ? value.exemptTools.slice() : [],
           exemptPrefixes: Array.isArray(value.exemptPrefixes) ? value.exemptPrefixes.slice() : [],
@@ -261,6 +264,7 @@
       if (snapshot.status === 'unavailable') {
         return React.createElement('p', { className: 'dtt-error' }, t('settingsUnavailable'))
       }
+      if (!draft) return React.createElement('p', { className: 'dtt-help' }, t('loading'))
 
       const row = (tool: any) =>
         React.createElement('tr', { key: tool.name },
