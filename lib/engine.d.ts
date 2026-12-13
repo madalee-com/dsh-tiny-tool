@@ -19,6 +19,8 @@ export interface TinyToolConfig {
      * full parameters and no envelope. Defaults to true.
      */
     keepTheBasics?: boolean;
+    hideTools?: string[];
+    hideToolsPatterns?: string[];
 }
 /**
  * The dsh-tiny-tool engine.
@@ -28,6 +30,8 @@ export declare class TinyToolEngine {
     private readonly exemptTools;
     private readonly exemptPrefixes;
     private readonly keepTheBasics;
+    private readonly hiddenTools;
+    private readonly hiddenPatterns;
     constructor(ctx: Context, config?: TinyToolConfig);
     /**
      * Wrap the raw ToolsService's `definitions()` projection (reached through
@@ -42,6 +46,8 @@ export declare class TinyToolEngine {
      * object, so `run` reaches the original tool with its real arguments.
      */
     private envelope;
+    /** True when a tool is hidden from context (registered, not listed). */
+    private isHidden;
     /** True when a tool name should stay fully visible. */
     private isExempt;
 }

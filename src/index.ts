@@ -25,6 +25,8 @@ export const TinyToolConfigSchema = z.object({
   exemptTools: z.array(z.string()),
   exemptPrefixes: z.array(z.string()),
   keepTheBasics: z.boolean().default(true),
+  hideTools: z.array(z.string()).default([]),
+  hideToolsPatterns: z.array(z.string()).default([]),
 }).loose()
 
 /**

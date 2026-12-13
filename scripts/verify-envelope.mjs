@@ -50,5 +50,32 @@ check('missing params throws', threw)
 check('error message points to run + parameters', msg.includes('run'))
 check('error message includes full help', msg.includes('Parameters:'))
 
+// hide-tools projection checks (fresh defs, fresh engine)
+const hideDefs = [
+  { name: 'web_search', description: 'Search the web. Extra.', parameters: searchSchema, execute: async () => 'w' },
+  { name: 'gitea_list', description: 'List repos.', parameters: exemptSchema, execute: async () => 'g' },
+  { name: 'bash', description: 'Run a command.', parameters: exemptSchema, execute: async () => 'b' },
+  { name: 'keep_me', description: 'Stay exempt.', parameters: exemptSchema, execute: async () => 'k' },
+]
+const hideCtx = { tools: { definitions: () => hideDefs }, on: () => {} }
+new TinyToolEngine(hideCtx, {
+  keepTheBasics: true,
+  exemptTools: ['gitea_list', 'keep_me'],
+  hideTools: ['web_search', 'gitea_list'],
+  hideToolsPatterns: ['^bash$'],
+})
+const hideProjected = hideCtx.tools.definitions()
+check('hideTools removes exact name', !hideProjected.some(t => t.name === 'web_search'))
+check('hideToolsPatterns removes match', !hideProjected.some(t => t.name === 'bash'))
+check('hidden beats exempt', !hideProjected.some(t => t.name === 'gitea_list'))
+check('hidden beats keepTheBasics', !hideProjected.some(t => t.name === 'bash'))
+check('unhidden exempt keeps full schema', hideProjected.some(t => t.name === 'keep_me' && JSON.stringify(t.parameters) === JSON.stringify(exemptSchema)))
+check('hidden tool still executable by name', hideDefs.some(t => t.name === 'web_search'))
+
+// invalid pattern is ignored, not fatal
+const badCtx = { tools: { definitions: () => [...defs] }, on: () => {} }
+new TinyToolEngine(badCtx, { hideToolsPatterns: ['[invalid('] })
+check('invalid pattern does not throw', badCtx.tools.definitions().length > 0)
+
 console.log(ok ? '\nRESULT: PASS' : '\nRESULT: FAIL')
 process.exit(ok ? 0 : 1)

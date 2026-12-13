@@ -87,6 +87,24 @@ config:
 `ask_user_question`) fully visible. Set it to `false` to envelope everything
 that is not explicitly exempted.
 
+`hideTools` removes tools from context entirely — they stay registered and
+callable, but never appear in the model-visible tool list:
+
+```yaml
+config:
+  hideTools:
+    - mcp__plugin_github_github__repo_search
+```
+
+`hideToolsPatterns` does the same for regex patterns matched against tool
+names (partial match, case-sensitive):
+
+```yaml
+config:
+  hideToolsPatterns:
+    - ^gitea_
+```
+
 ## Building
 
 ```bash

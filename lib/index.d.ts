@@ -21,10 +21,14 @@ export declare const TinyToolConfigSchema: z<Schemastery.ObjectS<NoInfer<{
     exemptTools: z<string[], string[], "plain">;
     exemptPrefixes: z<string[], string[], "plain">;
     keepTheBasics: z<boolean, boolean, "defined">;
+    hideTools: z<string[], string[], "defined">;
+    hideToolsPatterns: z<string[], string[], "defined">;
 }>>, Schemastery.ObjectT<NoInfer<{
     exemptTools: z<string[], string[], "plain">;
     exemptPrefixes: z<string[], string[], "plain">;
     keepTheBasics: z<boolean, boolean, "defined">;
+    hideTools: z<string[], string[], "defined">;
+    hideToolsPatterns: z<string[], string[], "defined">;
 }>>, "plain">;
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed

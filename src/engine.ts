@@ -46,6 +46,8 @@ export interface TinyToolConfig {
    * full parameters and no envelope. Defaults to true.
    */
   keepTheBasics?: boolean
+  hideTools?: string[]
+  hideToolsPatterns?: string[]
 }
 
 /**
@@ -56,6 +58,8 @@ export class TinyToolEngine {
   private readonly exemptTools = new Set<string>()
   private readonly exemptPrefixes = new Set<string>()
   private readonly keepTheBasics: boolean
+  private readonly hiddenTools = new Set<string>()
+  private readonly hiddenPatterns: RegExp[] = []
 
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
@@ -66,6 +70,18 @@ export class TinyToolEngine {
       for (const prefix of config.exemptPrefixes) this.exemptPrefixes.add(prefix)
     }
     this.keepTheBasics = config.keepTheBasics !== false
+    if (config.hideTools) {
+      for (const name of config.hideTools) this.hiddenTools.add(name)
+    }
+    if (config.hideToolsPatterns) {
+      for (const pattern of config.hideToolsPatterns) {
+        try {
+          this.hiddenPatterns.push(new RegExp(pattern))
+        } catch {
+          console.warn(`dsh-tiny-tool: ignoring invalid hideToolsPatterns entry: ${pattern}`)
+        }
+      }
+    }
     this.patchDefinitions()
   }
 
@@ -85,7 +101,9 @@ export class TinyToolEngine {
     rawTools.definitions = (scope: unknown, toolSet: unknown) => {
       const defs = originalDefinitions(scope, toolSet)
       if (!Array.isArray(defs)) return defs
-      return defs.map((def: ToolSchema) => this.envelope(def))
+      return defs
+        .filter((def: ToolSchema) => !this.isHidden(def?.name))
+        .map((def: ToolSchema) => this.envelope(def))
     }
   }
 
@@ -156,6 +174,12 @@ export class TinyToolEngine {
     }
 
     return def
+  }
+
+  /** True when a tool is hidden from context (registered, not listed). */
+  private isHidden(name: string): boolean {
+    if (this.hiddenTools.has(name)) return true
+    return this.hiddenPatterns.some((pattern) => pattern.test(name))
   }
 
   /** True when a tool name should stay fully visible. */
