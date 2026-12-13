@@ -5,7 +5,9 @@
  * parameters to the real tool; `help` returns the original description and
  * parameter list.
  *
- * Configurable via settings namespace `tiny-tool-config`.
+ * The settings form for the `dsh-tiny-tool` entry is generated from the
+ * exported `Config` schema below; the client edits it through the settings
+ * service under the entry id namespace.
  *
  * @module dsh-tiny-tool
  */
@@ -17,11 +19,11 @@ import { TinyToolEngine, type TinyToolConfig } from './engine.js'
 export const name = 'dsh-tiny-tool'
 export const inject = ['tools']
 
-/** Settings namespace for plugin configuration. */
-export const TINY_TOOL_SETTINGS_NS = 'tiny-tool-config'
-
-/** Schema for the tiny-tool configuration. */
-export const TinyToolConfigSchema = z.object({
+/**
+ * Schema for the tiny-tool configuration. The settings page generates its
+ * form from this schema under the plugin's entry id (`dsh-tiny-tool`).
+ */
+export const Config: z<TinyToolConfig> = z.object({
   exemptTools: z.array(z.string()),
   exemptPrefixes: z.array(z.string()),
   keepTheBasics: z.boolean().default(true),
@@ -31,23 +33,11 @@ export const TinyToolConfigSchema = z.object({
 
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed
- * description, uniform run/help parameters, forwarding execute), and register
- * settings for UI config.
+ * description, uniform run/help parameters, forwarding execute).
  * @param ctx - the plugin context.
  * @param config - plugin configuration (see TinyToolConfig).
  * @returns the engine instance.
  */
 export function apply(ctx: Context, config: TinyToolConfig = {}) {
-  const engine = new TinyToolEngine(ctx, config)
-
-  // Register settings namespace for UI configuration
-  ctx.inject(['settings'], (settingsCtx: any) => {
-    settingsCtx.settings?.register?.(
-      TINY_TOOL_SETTINGS_NS,
-      TinyToolConfigSchema,
-      { base: {} }
-    )
-  })
-
-  return engine
+  return new TinyToolEngine(ctx, config)
 }

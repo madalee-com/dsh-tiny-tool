@@ -12,7 +12,9 @@
     factory: (require: any) => {
     const React = require('react')
 
-    const NS = 'tiny-tool-config'
+    // Settings namespace = the plugin's entry id, which is what the settings
+    // service keys forms and revisions by.
+    const NS = 'dsh-tiny-tool'
 
     // ─── helpers ────────────────────────────────────────────────────────────
 
@@ -244,18 +246,13 @@
         setSaving(true)
         try {
           const payload = { exemptTools: draft.exemptTools, exemptPrefixes: draft.exemptPrefixes, keepTheBasics: draft.keepTheBasics }
-          // Native write via the settings service (direct update/replace)
-          const sctx = getService(ctx, 'settings')
-          const svc = sctx ? sctx.settings : undefined
-          const revision = snapshot?.revision ?? undefined
-          if (typeof svc?.update === 'function') {
-            await svc.update(NS, structuredClone(payload), revision)
-          } else if (typeof svc?.replace === 'function') {
-            await svc.replace(NS, structuredClone(payload), revision)
+          // Write the whole section through the config form's revision fence.
+          const accepted = await scope!.mutate([{ op: 'set', path: [], value: payload }], snapshot?.revision)
+          if (!accepted) {
+            setErr(t('saveFailed'))
           } else {
-            throw new Error('native settings service unavailable')
+            setSaved({ exemptTools: payload.exemptTools, exemptPrefixes: payload.exemptPrefixes })
           }
-          setSaved({ exemptTools: payload.exemptTools, exemptPrefixes: payload.exemptPrefixes })
         } catch (e: unknown) {
           setErr(e instanceof Error ? e.message : String(e))
         } finally {

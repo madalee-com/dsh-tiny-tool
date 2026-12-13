@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tiny Tool",
+    "description": "将系统提示中的工具描述精简为简短描述加 run/help 信封。"
+  }
+}

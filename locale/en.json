@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tiny Tool",
+    "description": "Slims tool schemas in the system prompt to a trimmed description plus a run/help envelope."
+  }
+}

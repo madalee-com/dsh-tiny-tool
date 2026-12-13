@@ -5,7 +5,9 @@
  * parameters to the real tool; `help` returns the original description and
  * parameter list.
  *
- * Configurable via settings namespace `tiny-tool-config`.
+ * The settings form for the `dsh-tiny-tool` entry is generated from the
+ * exported `Config` schema below; the client edits it through the settings
+ * service under the entry id namespace.
  *
  * @module dsh-tiny-tool
  */
@@ -14,26 +16,14 @@ import z from '@deepseek-ai/schemastery';
 import { TinyToolEngine, type TinyToolConfig } from './engine.js';
 export declare const name = "dsh-tiny-tool";
 export declare const inject: string[];
-/** Settings namespace for plugin configuration. */
-export declare const TINY_TOOL_SETTINGS_NS = "tiny-tool-config";
-/** Schema for the tiny-tool configuration. */
-export declare const TinyToolConfigSchema: z<Schemastery.ObjectS<NoInfer<{
-    exemptTools: z<string[], string[], "plain">;
-    exemptPrefixes: z<string[], string[], "plain">;
-    keepTheBasics: z<boolean, boolean, "defined">;
-    hideTools: z<string[], string[], "defined">;
-    hideToolsPatterns: z<string[], string[], "defined">;
-}>>, Schemastery.ObjectT<NoInfer<{
-    exemptTools: z<string[], string[], "plain">;
-    exemptPrefixes: z<string[], string[], "plain">;
-    keepTheBasics: z<boolean, boolean, "defined">;
-    hideTools: z<string[], string[], "defined">;
-    hideToolsPatterns: z<string[], string[], "defined">;
-}>>, "plain">;
+/**
+ * Schema for the tiny-tool configuration. The settings page generates its
+ * form from this schema under the plugin's entry id (`dsh-tiny-tool`).
+ */
+export declare const Config: z<TinyToolConfig>;
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed
- * description, uniform run/help parameters, forwarding execute), and register
- * settings for UI config.
+ * description, uniform run/help parameters, forwarding execute).
  * @param ctx - the plugin context.
  * @param config - plugin configuration (see TinyToolConfig).
  * @returns the engine instance.
