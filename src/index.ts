@@ -29,7 +29,7 @@ export const Config: z<TinyToolConfig> = z.object({
   keepTheBasics: z.boolean().default(true),
   hideTools: z.array(z.string()).default([]),
   hideToolsPatterns: z.array(z.string()).default([]),
-}).loose()
+}).loose().volatile() as z<TinyToolConfig>
 
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed
