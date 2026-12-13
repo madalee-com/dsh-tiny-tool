@@ -1,6 +1,6 @@
 {
   "name": "dsh-tiny-tool",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Slim tool schemas in the system prompt to a trimmed description plus a uniform run/help envelope",
   "type": "module",
   "main": "lib/index.js",
@@ -27,7 +27,8 @@
         "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-settings",
-        "@deepseek-ai/dsh-client-ui-slots"
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-api-remotes"
       ]
     }
   },

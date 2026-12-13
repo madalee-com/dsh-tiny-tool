@@ -1,22 +1,62 @@
 /**
  * dsh-tiny-tool client settings UI.
  *
- * Registers the plugin's own settings page in the DSH Plugins manager so
- * users can manage `exemptTools` and `exemptPrefixes` exception lists.
+ * Registers the plugin's own settings page in the DSH Plugins manager. The
+ * page lists every tool with an exempt / hide checkbox, plus prefix and
+ * basic-tool options, and saves through the settings service under the
+ * entry id namespace.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (window as any).__ModuleLoader__?.load({
   id: 'dsh-tiny-tool',
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    factory: (require: any) => {
+  factory: (require: any) => {
     const React = require('react')
 
     // Settings namespace = the plugin's entry id, which is what the settings
     // service keys forms and revisions by.
     const NS = 'dsh-tiny-tool'
 
-    // ─── helpers ────────────────────────────────────────────────────────────
+    const CSS = `
+.dtt-root{display:grid;gap:16px;color:var(--dsw-alias-label-primary,inherit);font-size:13px;line-height:20px}
+.dtt-section{display:grid;gap:8px}
+.dtt-sectionTitle{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary,inherit)}
+.dtt-help{margin:0;color:var(--dsw-alias-label-caption,inherit);font-size:12px;line-height:18px}
+.dtt-error{margin:0;color:var(--dsw-alias-state-error-primary,#d63e3e);font-size:12px}
+.dtt-scroll{max-height:280px;overflow:auto;border:.5px solid var(--dsw-alias-border-l4,rgba(127,127,127,.25));border-radius:12px}
+.dtt-table{width:100%;border-collapse:collapse;font-size:13px}
+.dtt-table th{position:sticky;top:0;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.06));text-align:left;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary,inherit);padding:6px 12px}
+.dtt-table td{padding:6px 12px;border-top:.5px solid var(--dsw-alias-border-l4,rgba(127,127,127,.25));vertical-align:middle}
+.dtt-colCheck{width:76px;text-align:center}
+.dtt-name{font-weight:500;overflow-wrap:anywhere}
+.dtt-meta{color:var(--dsw-alias-label-caption,inherit);font-size:12px;overflow-wrap:anywhere}
+.dtt-table input[type=checkbox]{accent-color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:pointer;width:14px;height:14px}
+.dtt-check{display:flex;align-items:center;gap:8px;cursor:pointer}
+.dtt-check input{accent-color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:pointer;width:14px;height:14px}
+.dtt-toolbar{display:flex;gap:8px;align-items:center}
+.dtt-input{flex:1;min-width:0;height:28px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l4,rgba(127,127,127,.3));border-radius:8px;background:var(--dsw-alias-bg-layer-1,transparent);color:inherit;font:inherit;font-size:12px}
+.dtt-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4d6bfe);outline-offset:1px}
+.dtt-button{height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l4,rgba(127,127,127,.3));border-radius:8px;background:0 0;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.dtt-button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.08))}
+.dtt-button:disabled{opacity:.5;cursor:default}
+.dtt-buttonPrimary{background:var(--dsw-alias-brand-primary,#4d6bfe);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,#fff)}
+.dtt-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.dtt-tag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:11px;font-size:12px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));color:var(--dsw-alias-label-secondary,inherit);cursor:pointer}
+.dtt-footer{display:flex;justify-content:flex-end;gap:8px;align-items:center;margin-top:12px}
+.dtt-unsaved{font-size:12px;color:var(--dsw-alias-label-caption,inherit)}
+`
+
+    function mountStyle(): void {
+      const existing = document.querySelector('style[data-plugin-css="dsh-tiny-tool/settings.css"]')
+      if (existing) existing.remove()
+      const style = document.createElement('style')
+      style.dataset.pluginCss = 'dsh-tiny-tool/settings.css'
+      style.textContent = CSS
+      document.head.append(style)
+    }
+
+    // ─── helpers ─────────────────────────────────────────────────────────────
 
     function getService(ctx: any, name: string): any {
       if (!ctx) return undefined
@@ -25,136 +65,6 @@
       }
       const anyCtx = ctx as unknown as Record<string, unknown>
       return anyCtx[name]
-    }
-
-    function valueField(
-      id: string,
-      label: string,
-      hint: string,
-      value: string,
-      onEdit: (v: string) => void,
-    ): React.ReactElement {
-      return React.createElement('div', { className: 'dtt-field' },
-        React.createElement('div', { className: 'dtt-fieldHead' },
-          React.createElement('label', { className: 'dtt-label', htmlFor: id }, label),
-        ),
-        React.createElement('input', {
-          id,
-          className: 'dtt-input',
-          type: 'text',
-          value: value ?? '',
-          onChange: (e: any) => onEdit(e.currentTarget.value),
-        }),
-        hint ? React.createElement('span', { className: 'dtt-hint' }, hint) : null,
-      )
-    }
-
-    function tagField(
-      id: string,
-      label: string,
-      hint: string,
-      tags: string[],
-      onAdd: (tag: string) => void,
-      onRemove: (tag: string) => void,
-    ): React.ReactElement {
-      return React.createElement('div', { className: 'dtt-field' },
-        React.createElement('div', { className: 'dtt-fieldHead' },
-          React.createElement('label', { className: 'dtt-label', htmlFor: id }, label),
-        ),
-        hint ? React.createElement('span', { className: 'dtt-hint' }, hint) : null,
-        React.createElement('div', { className: 'dtt-tags' },
-          tags.map((tag) =>
-            React.createElement('span', {
-              key: tag,
-              className: 'dtt-tag',
-              onClick: () => onRemove(tag),
-            }, `× ${tag}`)),
-          React.createElement('input', {
-            className: 'dtt-tagInput',
-            placeholder: 'add & press Enter',
-            onKeyDown: (e: any) => {
-              if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                onAdd(e.currentTarget.value.trim())
-                e.currentTarget.value = ''
-              }
-            },
-          }),
-        ),
-      )
-    }
-
-    function boolField(
-      id: string,
-      label: string,
-      hint: string,
-      value: boolean,
-      onChange: (v: boolean) => void,
-    ): React.ReactElement {
-      return React.createElement('div', { className: 'dtt-field' },
-        React.createElement('div', { className: 'dtt-fieldHead' },
-          React.createElement('label', { className: 'dtt-label', htmlFor: id }, label),
-        ),
-        React.createElement('input', {
-          id,
-          className: 'dtt-switch',
-          type: 'checkbox',
-          checked: value ?? false,
-          onChange: (e: any) => onChange(e.currentTarget.checked),
-        }),
-        hint ? React.createElement('span', { className: 'dtt-hint' }, hint) : null,
-      )
-    }
-
-    // ─── locale ──────────────────────────────────────────────────────────────
-
-    interface LocaleDict {
-      intro: string
-      exemptTools: string
-      exemptToolsHint: string
-      exemptPrefixes: string
-      exemptPrefixesHint: string
-      keepTheBasics: string
-      keepTheBasicsHint: string
-      save: string
-      saving: string
-      discard: string
-      unsaved: string
-      loading: string
-      settingsUnavailable: string
-      saveFailed: string
-    }
-
-    const en: LocaleDict = {
-      intro: 'Configure which tools and prefixes should keep their full descriptions visible.',
-      exemptTools: 'Exempt Tools',
-      exemptToolsHint: 'Exact tool names to keep fully visible.',
-      exemptPrefixes: 'Exempt Prefixes',
-      exemptPrefixesHint: 'Tool name prefixes to keep fully visible (e.g. mnemon_).',
-      keepTheBasics: 'Keep Basic Tools',
-      keepTheBasicsHint: 'When enabled, a fixed set of basic tools keeps full parameters; all other tools use the run/help envelope.',
-      save: 'Save',
-      saving: 'Saving…',
-      discard: 'Discard',
-      unsaved: 'Unsaved',
-      loading: 'Loading…',
-      settingsUnavailable: 'Settings unavailable (namespace not registered).',
-      saveFailed: 'Save failed',
-    }
-    const zh: LocaleDict = {
-      intro: '配置哪些工具和前缀应保持完整描述可见。',
-      exemptTools: '豁免工具',
-      exemptToolsHint: '保持完全可见的确切工具名称。',
-      exemptPrefixes: '豁免前缀',
-      exemptPrefixesHint: '保持完全可见的工具名前缀（如 mnemon_）。',
-      keepTheBasics: '保留基础工具',
-      keepTheBasicsHint: '启用后，一组固定基础工具保留完整参数；其余工具使用 run/help 信封。',
-      save: '保存',
-      saving: '保存中…',
-      discard: '取消',
-      unsaved: '未保存',
-      loading: '加载中…',
-      settingsUnavailable: '设置不可用（命名空间未注册）。',
-      saveFailed: '保存失败',
     }
 
     function useActiveLocale(ctx: any): string {
@@ -176,148 +86,278 @@
       )
     }
 
-    function makeT(locale: string | undefined): (key: string) => string {
-      const dict = String(locale || '').startsWith('ru') ? zh : en
-      return (key: string) => dict[key as keyof LocaleDict] || en[key as keyof LocaleDict] || key
+    const en = {
+      intro: 'Choose which tools keep their full schema. Everything else is slimmed to a trimmed description plus a run/help envelope.',
+      tools: 'Tools',
+      toolsError: 'Tool list unavailable.',
+      noTools: 'No tools registered.',
+      exempt: 'Exempt',
+      hide: 'Hide',
+      prefixes: 'Exempt prefixes',
+      prefixHint: 'Add a prefix to keep matching tools fully visible, e.g. mnemon_',
+      add: 'Add',
+      keepTheBasics: 'Keep basic tools',
+      keepTheBasicsHint: 'Keep the fixed basic-tool set fully visible.',
+      save: 'Save',
+      saving: 'Saving…',
+      discard: 'Discard',
+      unsaved: 'Unsaved changes',
+      loading: 'Loading…',
+      settingsUnavailable: 'Settings unavailable (namespace not registered).',
+      saveFailed: 'Save failed',
+    }
+    const zh: typeof en = {
+      intro: '选择哪些工具保留完整 schema，其余工具精简为简短描述加 run/help 信封。',
+      tools: '工具',
+      toolsError: '工具列表不可用。',
+      noTools: '没有已注册的工具。',
+      exempt: '豁免',
+      hide: '隐藏',
+      prefixes: '豁免前缀',
+      prefixHint: '添加前缀使匹配的工具保持完整可见，例如 mnemon_',
+      add: '添加',
+      keepTheBasics: '保留基础工具',
+      keepTheBasicsHint: '保留固定的基础工具集完整可见。',
+      save: '保存',
+      saving: '保存中…',
+      discard: '取消',
+      unsaved: '有未保存的更改',
+      loading: '加载中…',
+      settingsUnavailable: '设置不可用（命名空间未注册）。',
+      saveFailed: '保存失败',
     }
 
-    // ─── settings form ────────────────────────────────────────────────────────
-
-    interface ConfigState {
-      exemptTools: string[]
-      exemptPrefixes: string[]
-      keepTheBasics: boolean
+    function useT(ctx: any): (key: keyof typeof en) => string {
+      const locale = useActiveLocale(ctx)
+      const dict = String(locale || '').startsWith('zh') ? zh : en
+      return (key) => dict[key] || en[key] || String(key)
     }
 
-    function TinyToolSettingsForm({ t, ctx }: { t: (key: string) => string; ctx: any }) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const [draft, setDraft] = React.useState(null as any)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const [saved, setSaved] = React.useState(null as any)
-      const [saving, setSaving] = React.useState(false)
-      const [err, setErr] = React.useState('')
+    // ─── page ────────────────────────────────────────────────────────────────
 
-      // Native settings read: configForms.get(ns) → reactive { status, value, writable }
+    function useTools(ctx: any) {
+      const [tools, setTools] = React.useState([])
+      const [error, setError] = React.useState('')
+      React.useEffect(() => {
+        const connection = getService(ctx, 'connection')
+        const rpc = connection && connection.rpc
+        const call = rpc && typeof rpc.call === 'function' ? rpc.call.bind(rpc) : undefined
+        if (!call) { setError('connection unavailable'); return }
+        let cancelled = false
+        call('/api', 'tinyTool/tools', { args: {} })
+          .then((answer: any) => {
+            if (cancelled) return
+            if (!answer || answer.ok !== true) {
+              throw new Error((answer && answer.error && answer.error.message) || 'failed')
+            }
+            const value = answer.value
+            const list = Array.isArray(value) ? value : Array.isArray(value && value.tools) ? value.tools : []
+            setTools(list
+              .map((tool: any) => ({
+                name: typeof tool === 'string' ? tool : String((tool && tool.name) || ''),
+                description: typeof tool === 'string' ? '' : String((tool && tool.description) || ''),
+              }))
+              .filter((tool: { name: string }) => tool.name !== ''))
+          })
+          .catch((err: any) => {
+            if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+          })
+        return () => { cancelled = true }
+      }, [ctx])
+      return { tools, error }
+    }
+
+    function SettingsPage({ ctx }: { ctx: any }) {
+      const t = useT(ctx)
       const forms = getService(ctx, 'configForms')
       const scope = React.useMemo(
         () => (forms && typeof forms.get === 'function' ? forms.get(NS) : undefined),
         [forms],
       )
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const [prefixInput, setPrefixInput] = React.useState('')
+      const { tools, error: toolsError } = useTools(ctx)
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const snapshot = React.useSyncExternalStore(
-        React.useMemo(() => ((cb: any) => (scope ? scope.subscribe(cb) : () => {})), [scope]),
-        React.useCallback(() => (scope ? scope.getSnapshot() : { status: 'unavailable' as const }), [scope]),
-        React.useCallback(() => ({ status: 'loading' as const }), []),
-      )
-
-      const status = snapshot?.status || 'unavailable'
-      const writable = snapshot?.writable !== undefined ? snapshot.writable : true
-
-      // Sync draft/saved from the native scope value (no REST fetch needed)
       React.useEffect(() => {
-        if (status === 'unavailable' || !snapshot?.value) return
-        const value = snapshot.value as Record<string, unknown> | undefined
+        if (!scope) return
+        setSnapshot(scope.getSnapshot())
+        const unsubscribe = scope.subscribe(() => setSnapshot(scope.getSnapshot()))
+        return unsubscribe
+      }, [scope])
+
+      React.useEffect(() => {
+        const value = snapshot && snapshot.value
+        if (!value) return
         setDraft({
-          exemptTools: Array.isArray(value?.exemptTools) ? value.exemptTools : [],
-          exemptPrefixes: Array.isArray(value?.exemptPrefixes) ? value.exemptPrefixes : [],
-          keepTheBasics: typeof value?.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
+          exemptTools: Array.isArray(value.exemptTools) ? value.exemptTools.slice() : [],
+          exemptPrefixes: Array.isArray(value.exemptPrefixes) ? value.exemptPrefixes.slice() : [],
+          hideTools: Array.isArray(value.hideTools) ? value.hideTools.slice() : [],
+          keepTheBasics: typeof value.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
         })
-        setSaved({
-          exemptTools: Array.isArray(value?.exemptTools) ? value.exemptTools : [],
-          exemptPrefixes: Array.isArray(value?.exemptPrefixes) ? value.exemptPrefixes : [],
-          keepTheBasics: typeof value?.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
-        })
-      }, [status, snapshot])
+      }, [snapshot])
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const setField = (key: keyof ConfigState, value: string[] | boolean) => setDraft((d: any) => d ? { ...d, [key]: value } : { exemptTools: value as string[], exemptPrefixes: [] })
-      const dirty = !!(draft && saved && (
-        JSON.stringify(draft.exemptTools) !== JSON.stringify(saved.exemptTools) ||
-        JSON.stringify(draft.exemptPrefixes) !== JSON.stringify(saved.exemptPrefixes) ||
-        draft.keepTheBasics !== saved.keepTheBasics
+      const dirty = !!(draft && snapshot && snapshot.value && (
+        JSON.stringify(draft.exemptTools) !== JSON.stringify(snapshot.value.exemptTools ?? []) ||
+        JSON.stringify(draft.exemptPrefixes) !== JSON.stringify(snapshot.value.exemptPrefixes ?? []) ||
+        JSON.stringify(draft.hideTools) !== JSON.stringify(snapshot.value.hideTools ?? []) ||
+        draft.keepTheBasics !== (typeof snapshot.value.keepTheBasics === 'boolean' ? snapshot.value.keepTheBasics : true)
       ))
+      const blocked = !dirty || saving || !draft || !snapshot || snapshot.writable === false || snapshot.status !== 'ready'
 
-      const blocked = !dirty || saving || !draft || !writable || status !== 'ready'
+      const toggle = (field: 'exempt' | 'hide', name: string, on: boolean) => {
+        const key = field === 'exempt' ? 'exemptTools' : 'hideTools'
+        setDraft((d: any) => {
+          if (!d) return d
+          const list: string[] = d[key]
+          const next = on
+            ? (list.includes(name) ? list : [...list, name])
+            : list.filter((x: string) => x !== name)
+          return { ...d, [key]: next }
+        })
+      }
 
       const save = async () => {
-        if (!draft || blocked) return
-        setErr('')
+        if (!draft || blocked || !scope) return
+        setError('')
         setSaving(true)
         try {
-          const payload = { exemptTools: draft.exemptTools, exemptPrefixes: draft.exemptPrefixes, keepTheBasics: draft.keepTheBasics }
-          // Write the whole section through the config form's revision fence.
-          const accepted = await scope!.mutate([{ op: 'set', path: [], value: payload }], snapshot?.revision)
-          if (!accepted) {
-            setErr(t('saveFailed'))
-          } else {
-            setSaved({ exemptTools: payload.exemptTools, exemptPrefixes: payload.exemptPrefixes })
-          }
-        } catch (e: unknown) {
-          setErr(e instanceof Error ? e.message : String(e))
+          const payload = { ...(snapshot.value || {}), ...draft }
+          const accepted = await scope.mutate([{ op: 'set', path: [], value: payload }], snapshot.revision)
+          if (!accepted) setError(t('saveFailed'))
+        } catch (err: unknown) {
+          setError(err instanceof Error ? err.message : String(err))
         } finally {
           setSaving(false)
         }
       }
 
-      if (status === 'loading' || (!draft && !err && status !== 'unavailable')) {
-        return React.createElement('p', { className: 'dtt-failed' }, t('loading'))
-      }
-      if (status === 'unavailable') {
-        return React.createElement('p', { className: 'dtt-failed' }, t('settingsUnavailable'))
+      const discard = () => {
+        const value = snapshot && snapshot.value
+        if (!value) return
+        setDraft({
+          exemptTools: Array.isArray(value.exemptTools) ? value.exemptTools.slice() : [],
+          exemptPrefixes: Array.isArray(value.exemptPrefixes) ? value.exemptPrefixes.slice() : [],
+          hideTools: Array.isArray(value.hideTools) ? value.hideTools.slice() : [],
+          keepTheBasics: typeof value.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
+        })
+        setError('')
       }
 
-      return React.createElement(React.Fragment, null,
+      const addPrefix = () => {
+        const value = prefixInput.trim()
+        if (!value) return
+        setDraft((d: any) => d && !d.exemptPrefixes.includes(value) ? { ...d, exemptPrefixes: [...d.exemptPrefixes, value] } : d)
+        setPrefixInput('')
+      }
+
+      const removePrefix = (value: string) => {
+        setDraft((d: any) => d ? { ...d, exemptPrefixes: d.exemptPrefixes.filter((x: string) => x !== value) } : d)
+      }
+
+      if (!snapshot) return React.createElement('p', { className: 'dtt-help' }, t('loading'))
+      if (snapshot.status === 'unavailable') {
+        return React.createElement('p', { className: 'dtt-error' }, t('settingsUnavailable'))
+      }
+
+      const row = (tool: any) =>
+        React.createElement('tr', { key: tool.name },
+          React.createElement('td', null,
+            React.createElement('div', { className: 'dtt-name' }, tool.name),
+            tool.description ? React.createElement('div', { className: 'dtt-meta' }, tool.description) : null),
+          React.createElement('td', { className: 'dtt-colCheck' },
+            React.createElement('input', {
+              type: 'checkbox',
+              checked: draft.exemptTools.includes(tool.name),
+              title: t('exempt'),
+              'aria-label': `${t('exempt')} ${tool.name}`,
+              onChange: (e: any) => toggle('exempt', tool.name, e.currentTarget.checked),
+            })),
+          React.createElement('td', { className: 'dtt-colCheck' },
+            React.createElement('input', {
+              type: 'checkbox',
+              checked: draft.hideTools.includes(tool.name),
+              title: t('hide'),
+              'aria-label': `${t('hide')} ${tool.name}`,
+              onChange: (e: any) => toggle('hide', tool.name, e.currentTarget.checked),
+            })))
+
+      return React.createElement('div', { className: 'dtt-root' },
         React.createElement('p', { className: 'dtt-hint' }, t('intro')),
-        tagField('dtt-exempt-tools', t('exemptTools'), t('exemptToolsHint'),
-          draft?.exemptTools ?? [],
-          (tag) => setField('exemptTools', [...(draft?.exemptTools ?? []), tag]),
-          (tag) => setField('exemptTools', (draft?.exemptTools ?? []).filter((x: string) => x !== tag)),
+        React.createElement('section', { className: 'dtt-section' },
+          React.createElement('h3', { className: 'dtt-sectionTitle' }, t('tools')),
+          toolsError
+            ? React.createElement('p', { className: 'dtt-error' }, toolsError)
+            : tools.length === 0
+              ? React.createElement('p', { className: 'dtt-hint' }, t('noTools'))
+              : React.createElement('div', { className: 'dtt-scroll' },
+                React.createElement('table', { className: 'dtt-table' },
+                  React.createElement('thead', null, React.createElement('tr', null,
+                    React.createElement('th', null, t('tools')),
+                    React.createElement('th', { className: 'dtt-colCheck' }, t('exempt')),
+                    React.createElement('th', { className: 'dtt-colCheck' }, t('hide')))),
+                  React.createElement('tbody', null, tools.map(row)))),
         ),
-        tagField('dtt-exempt-prefixes', t('exemptPrefixes'), t('exemptPrefixesHint'),
-          draft?.exemptPrefixes ?? [],
-          (tag) => setField('exemptPrefixes', [...(draft?.exemptPrefixes ?? []), tag]),
-          (tag) => setField('exemptPrefixes', (draft?.exemptPrefixes ?? []).filter((p: string) => p !== tag)),
+        React.createElement('section', { className: 'dtt-section' },
+          React.createElement('h3', { className: 'dtt-sectionTitle' }, t('prefixes')),
+          React.createElement('div', { className: 'dtt-rowControls' },
+            React.createElement('input', {
+              className: 'dtt-input',
+              value: prefixInput,
+              placeholder: t('prefixHint'),
+              onChange: (e: any) => setPrefixInput(e.currentTarget.value),
+              onKeyDown: (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addPrefix() } },
+            }),
+            React.createElement('button', { type: 'button', className: 'dtt-button', onClick: addPrefix }, t('add')),
+          ),
+          React.createElement('ul', { className: 'dtt-tags' },
+            draft.exemptPrefixes.map((prefix: string) =>
+              React.createElement('li', { key: prefix, className: 'dtt-tag', onClick: () => removePrefix(prefix) }, `× ${prefix}`))),
         ),
-        boolField('dtt-keep-basic', t('keepTheBasics'), t('keepTheBasicsHint'),
-          draft?.keepTheBasics ?? true,
-          (v: boolean) => setField('keepTheBasics', v),
+        React.createElement('section', { className: 'dtt-section' },
+          React.createElement('label', { className: 'dtt-check' },
+            React.createElement('input', {
+              type: 'checkbox',
+              checked: draft.keepTheBasics,
+              onChange: (e: any) => setDraft({ ...draft, keepTheBasics: e.currentTarget.checked }),
+            }),
+            React.createElement('span', { title: t('keepTheBasicsHint') }, t('keepTheBasics')),
+          ),
         ),
-        React.createElement('div', { className: 'dtt-foot' },
-          err ? React.createElement('p', { className: 'dtt-failed' }, err || t('saveFailed')) : null,
+        React.createElement('div', { className: 'dtt-footer' },
+          dirty ? React.createElement('span', { className: 'dtt-unsaved' }, t('unsaved')) : null,
           React.createElement('button', {
             type: 'button',
-            className: 'dtt-discard',
+            className: 'dtt-button',
             disabled: !dirty || saving,
-            onClick: () => { setDraft(saved); setErr('') },
+            onClick: discard,
           }, t('discard')),
           React.createElement('button', {
             type: 'button',
-            className: 'dtt-save',
+            className: 'dtt-button dtt-buttonPrimary',
             disabled: blocked,
             onClick: save,
-          }, t(saving ? 'saving' : 'save')),
+          }, saving ? t('saving') : t('save')),
         ),
+        error ? React.createElement('p', { className: 'dtt-error', role: 'alert' }, error) : null,
       )
     }
 
-    // ─── settings page ───────────────────────────────────────────────────────
-
     function TinyToolSettingsPage({ ctx }: { ctx: any }) {
-      const locale = useActiveLocale(ctx)
-      return React.createElement(TinyToolSettingsForm, { t: makeT(locale), ctx })
+      return React.createElement(SettingsPage, { ctx })
     }
 
-    // ─── apply ────────────────────────────────────────────────────────────────
-
     function apply(ctx: any): void {
-      const slotsSvc = getService(ctx, 'slots')
-      if (slotsSvc && typeof slotsSvc.inject === 'function') {
+      mountStyle()
+      const slots = getService(ctx, 'slots')
+      if (slots && typeof slots.inject === 'function') {
         try {
           // The Plugins page renders a bundle's own configuration in
           // `plugins.bundle.config`, keyed by the package name, between the
           // bundle description and its rows (view: 'page' only).
-          slotsSvc.inject('plugins.bundle.config', () => slotsSvc.register(
+          slots.inject('plugins.bundle.config', () => slots.register(
             {
               name: 'plugins.bundle.config',
               key: 'dsh-tiny-tool',
@@ -332,17 +372,6 @@
       }
     }
 
-    // NOTE (0.2.0): legacy scoped settings + REST removed.
-    // The card now reads via the native configForms.get(ns) snapshot and writes
-    // directly to the native settings service (update/replace). Neither a scoped
-    // `settingsScope` nor `/dsh-tiny-tool/config` fetch remains.
-    // NOTE (0.2.1): return the plugin object directly instead of assigning to
-    // `module.exports`. The client runtime loads this entry as an ES module
-    // (`"type": "module"`), where the CommonJS global `module` is undefined and
-    // surfaced as "import failed: module is not defined". dsh's ModuleLoader
-    // invokes factory() and reads its return value, so a direct return is
-    // equivalent to the proven gitea/pilot/context bundles (which instead
-    // declare a local `var module = { exports: {} }` shim inside the factory).
     return { apply, inject: ['slots', 'locale', 'configForms'] }
   },
 })

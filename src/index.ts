@@ -15,6 +15,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { TinyToolEngine, type TinyToolConfig } from './engine.js'
+import { provideTinyToolRemote } from './remote.js'
 
 export const name = 'dsh-tiny-tool'
 export const inject = ['tools']
@@ -33,11 +34,13 @@ export const Config: z<TinyToolConfig> = z.object({
 
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed
- * description, uniform run/help parameters, forwarding execute).
+ * description, uniform run/help parameters, forwarding execute) and expose the
+ * tool catalog to the settings page.
  * @param ctx - the plugin context.
  * @param config - plugin configuration (see TinyToolConfig).
  * @returns the engine instance.
  */
 export function apply(ctx: Context, config: TinyToolConfig = {}) {
+  provideTinyToolRemote(ctx)
   return new TinyToolEngine(ctx, config)
 }

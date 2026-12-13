@@ -23,7 +23,8 @@ export declare const inject: string[];
 export declare const Config: z<TinyToolConfig>;
 /**
  * Apply the plugin: envelope every managed tool definition in place (trimmed
- * description, uniform run/help parameters, forwarding execute).
+ * description, uniform run/help parameters, forwarding execute) and expose the
+ * tool catalog to the settings page.
  * @param ctx - the plugin context.
  * @param config - plugin configuration (see TinyToolConfig).
  * @returns the engine instance.
