@@ -109,10 +109,25 @@ export class TinyToolEngine {
       // The harness may unwrap the envelope and pass the raw parameters object;
       // a missing `operation` is treated as an implicit run.
       if (args !== null && typeof args === 'object' && !Array.isArray(args) && !('operation' in args)) {
-        if (hasRequiredParameters(originalParameters) && Object.keys(args).length === 0) {
+        // The harness may unwrap the envelope and pass `{parameters: {...}}`.
+        let params: unknown = args
+        const raw = (args as Record<string, unknown>).parameters
+        if (raw !== undefined && raw !== null) {
+          if (typeof raw === 'string') {
+            try {
+              params = JSON.parse(raw)
+            } catch {
+              // keep the original args
+            }
+          } else if (typeof raw === 'object' && !Array.isArray(raw)) {
+            params = raw
+          }
+        }
+        const usable = params !== null && typeof params === 'object' && !Array.isArray(params)
+        if (hasRequiredParameters(originalParameters) && (!usable || Object.keys(params as object).length === 0)) {
           throw new Error(`Missing "parameters".\n\n${help()}`)
         }
-        return originalExecute(args, exec)
+        return originalExecute(params as Record<string, unknown>, exec)
       }
       let envelope
       try {
