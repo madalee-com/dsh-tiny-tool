@@ -62,11 +62,11 @@ new TinyToolEngine(hideCtx, {
   keepTheBasics: true,
   exemptTools: ['gitea_list', 'keep_me'],
   hideTools: ['web_search', 'gitea_list'],
-  hideToolsPatterns: ['^bash$'],
+  hidePatterns: ['^bash$'],
 })
 const hideProjected = hideCtx.tools.definitions()
 check('hideTools removes exact name', !hideProjected.some(t => t.name === 'web_search'))
-check('hideToolsPatterns removes match', !hideProjected.some(t => t.name === 'bash'))
+check('hidePatterns removes match', !hideProjected.some(t => t.name === 'bash'))
 check('hidden beats exempt', !hideProjected.some(t => t.name === 'gitea_list'))
 check('hidden beats keepTheBasics', !hideProjected.some(t => t.name === 'bash'))
 check('unhidden exempt keeps full schema', hideProjected.some(t => t.name === 'keep_me' && JSON.stringify(t.parameters) === JSON.stringify(exemptSchema)))
@@ -74,7 +74,7 @@ check('hidden tool still executable by name', hideDefs.some(t => t.name === 'web
 
 // invalid pattern is ignored, not fatal
 const badCtx = { tools: { definitions: () => [...defs] }, on: () => {} }
-new TinyToolEngine(badCtx, { hideToolsPatterns: ['[invalid('] })
+new TinyToolEngine(badCtx, { hidePatterns: ['[invalid('] })
 check('invalid pattern does not throw', badCtx.tools.definitions().length > 0)
 
 console.log(ok ? '\nRESULT: PASS' : '\nRESULT: FAIL')

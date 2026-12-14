@@ -243,6 +243,8 @@
         setSaving(true)
         try {
           const payload = { ...(snapshot.value || {}), ...draft }
+        delete payload.exemptPrefixes
+        delete payload.hideToolsPatterns
           const accepted = await scope.mutate([{ op: 'set', path: [], value: payload }], snapshot.revision)
           if (!accepted) setError(t('saveFailed'))
         } catch (err: unknown) {

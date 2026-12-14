@@ -14,8 +14,6 @@ export interface TinyToolConfig {
     exemptTools?: string[];
     /** Regex patterns matched against tool names to keep fully visible (partial match). */
     exemptPatterns?: string[];
-    /** Legacy literal name prefixes to keep fully visible (still honored). */
-    exemptPrefixes?: string[];
     /**
      * Keep a fixed set of basic tools fully visible under their real name with
      * full parameters and no envelope. Defaults to true.
@@ -25,8 +23,6 @@ export interface TinyToolConfig {
     hideTools?: string[];
     /** Regex patterns matched against tool names to hide (partial match). */
     hidePatterns?: string[];
-    /** Legacy regex patterns to hide (still honored, merged into hideTools). */
-    hideToolsPatterns?: string[];
 }
 /**
  * The dsh-tiny-tool engine.
@@ -35,7 +31,6 @@ export declare class TinyToolEngine {
     private readonly ctx;
     private readonly exemptExact;
     private readonly exemptPatterns;
-    private readonly exemptPrefixes;
     private readonly keepTheBasics;
     private readonly hiddenExact;
     private readonly hiddenPatterns;

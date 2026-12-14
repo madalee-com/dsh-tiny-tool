@@ -74,11 +74,12 @@ Add the cordis patch directly to your profile's `cordis.patch.yml` (e.g. `~/.dsh
 Tools in `exemptTools` keep their full descriptions and parameters — they are
 not wrapped in the envelope.
 
-`exemptPrefixes` exempts every tool whose name starts with a listed prefix:
+`exemptPatterns` exempts every tool whose name matches a listed regex pattern
+(partial match, case-sensitive):
 
 ```yaml
 config:
-  exemptPrefixes:
+  exemptPatterns:
     - gitea_
 ```
 
@@ -96,12 +97,12 @@ config:
     - mcp__plugin_github_github__repo_search
 ```
 
-`hideToolsPatterns` does the same for regex patterns matched against tool
-names (partial match, case-sensitive):
+`hidePatterns` does the same for regex patterns matched against tool names
+(partial match, case-sensitive):
 
 ```yaml
 config:
-  hideToolsPatterns:
+  hidePatterns:
     - ^gitea_
 ```
 
