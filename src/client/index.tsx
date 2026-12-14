@@ -191,6 +191,7 @@
       const [exemptInput, setExemptInput] = React.useState('')
       const [hideInput, setHideInput] = React.useState('')
       const [search, setSearch] = React.useState('')
+
       const { tools, error: toolsError } = useTools(ctx)
 
       React.useEffect(() => {
@@ -203,7 +204,7 @@
       React.useEffect(() => {
         const value = snapshot && snapshot.value
         if (!value) {
-          setDraft({ exemptTools: [], hideTools: [], keepTheBasics: true })
+          setDraft({ exemptTools: [], exemptPatterns: [], hideTools: [], hidePatterns: [], keepTheBasics: true })
           return
         }
         setDraft({
@@ -216,7 +217,9 @@
 
       const dirty = !!(draft && snapshot && snapshot.value && (
         JSON.stringify(draft.exemptTools) !== JSON.stringify(snapshot.value.exemptTools ?? []) ||
+        JSON.stringify(draft.exemptPatterns) !== JSON.stringify(snapshot.value.exemptPatterns ?? []) ||
         JSON.stringify(draft.hideTools) !== JSON.stringify(snapshot.value.hideTools ?? []) ||
+        JSON.stringify(draft.hidePatterns) !== JSON.stringify(snapshot.value.hidePatterns ?? []) ||
         draft.keepTheBasics !== (typeof snapshot.value.keepTheBasics === 'boolean' ? snapshot.value.keepTheBasics : true)
       ))
       const blocked = !dirty || saving || !draft || !snapshot || snapshot.writable === false || snapshot.status !== 'ready'
@@ -253,20 +256,22 @@
         if (!value) return
         setDraft({
           exemptTools: Array.isArray(value.exemptTools) ? value.exemptTools.slice() : [],
+          exemptPatterns: Array.isArray(value.exemptPatterns) ? value.exemptPatterns.slice() : [],
           hideTools: Array.isArray(value.hideTools) ? value.hideTools.slice() : [],
+          hidePatterns: Array.isArray(value.hidePatterns) ? value.hidePatterns.slice() : [],
           keepTheBasics: typeof value.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
         })
         setError('')
       }
 
-      const addPattern = (field: 'exemptTools' | 'hideTools', value: string, clear: () => void) => {
+      const addPattern = (field: 'exemptPatterns' | 'hidePatterns', value: string, clear: () => void) => {
         const pattern = value.trim()
         if (!pattern) return
         setDraft((d: any) => d && !d[field].includes(pattern) ? { ...d, [field]: [...d[field], pattern] } : d)
         clear()
       }
 
-      const removePattern = (field: 'exemptTools' | 'hideTools', pattern: string) => {
+      const removePattern = (field: 'exemptPatterns' | 'hidePatterns', pattern: string) => {
         setDraft((d: any) => d ? { ...d, [field]: d[field].filter((x: string) => x !== pattern) } : d)
       }
 
@@ -340,13 +345,13 @@
               value: exemptInput,
               placeholder: t('exemptPatternsHint'),
               onChange: (e: any) => setExemptInput(e.currentTarget.value),
-              onKeyDown: (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addPattern('exemptTools', exemptInput, () => setExemptInput('')) } },
+              onKeyDown: (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addPattern('exemptPatterns', exemptInput, () => setExemptInput('')) } },
             }),
-            React.createElement('button', { type: 'button', className: 'dtt-button', onClick: () => addPattern('exemptTools', exemptInput, () => setExemptInput('')) }, t('add')),
+            React.createElement('button', { type: 'button', className: 'dtt-button', onClick: () => addPattern('exemptPatterns', exemptInput, () => setExemptInput('')) }, t('add')),
           ),
           React.createElement('ul', { className: 'dtt-tags' },
-            draft.exemptTools.map((pattern: string) =>
-              React.createElement('li', { key: pattern, className: 'dtt-tag', onClick: () => removePattern('exemptTools', pattern) }, `× ${pattern}`))),
+            draft.exemptPatterns.map((pattern: string) =>
+              React.createElement('li', { key: pattern, className: 'dtt-tag', onClick: () => removePattern('exemptPatterns', pattern) }, `× ${pattern}`))),
         ),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('hidePatterns')),
@@ -357,13 +362,13 @@
               value: hideInput,
               placeholder: t('hidePatternsHint'),
               onChange: (e: any) => setHideInput(e.currentTarget.value),
-              onKeyDown: (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addPattern('hideTools', hideInput, () => setHideInput('')) } },
+              onKeyDown: (e: any) => { if (e.key === 'Enter') { e.preventDefault(); addPattern('hidePatterns', hideInput, () => setHideInput('')) } },
             }),
-            React.createElement('button', { type: 'button', className: 'dtt-button', onClick: () => addPattern('hideTools', hideInput, () => setHideInput('')) }, t('add')),
+            React.createElement('button', { type: 'button', className: 'dtt-button', onClick: () => addPattern('hidePatterns', hideInput, () => setHideInput('')) }, t('add')),
           ),
           React.createElement('ul', { className: 'dtt-tags' },
-            draft.hideTools.map((pattern: string) =>
-              React.createElement('li', { key: pattern, className: 'dtt-tag', onClick: () => removePattern('hideTools', pattern) }, `× ${pattern}`))),
+            draft.hidePatterns.map((pattern: string) =>
+              React.createElement('li', { key: pattern, className: 'dtt-tag', onClick: () => removePattern('hidePatterns', pattern) }, `× ${pattern}`))),
         ),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('label', { className: 'dtt-check' },

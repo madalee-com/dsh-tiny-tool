@@ -10,8 +10,10 @@ export type ToolSchema = {
     };
 };
 export interface TinyToolConfig {
-    /** Regex patterns matched against tool names to keep fully visible (partial match). */
+    /** Exact tool names to keep fully visible (checkbox selections). */
     exemptTools?: string[];
+    /** Regex patterns matched against tool names to keep fully visible (partial match). */
+    exemptPatterns?: string[];
     /** Legacy literal name prefixes to keep fully visible (still honored). */
     exemptPrefixes?: string[];
     /**
@@ -19,8 +21,10 @@ export interface TinyToolConfig {
      * full parameters and no envelope. Defaults to true.
      */
     keepTheBasics?: boolean;
-    /** Regex patterns matched against tool names to hide (partial match). */
+    /** Exact tool names to hide (checkbox selections). */
     hideTools?: string[];
+    /** Regex patterns matched against tool names to hide (partial match). */
+    hidePatterns?: string[];
     /** Legacy regex patterns to hide (still honored, merged into hideTools). */
     hideToolsPatterns?: string[];
 }
@@ -29,9 +33,11 @@ export interface TinyToolConfig {
  */
 export declare class TinyToolEngine {
     private readonly ctx;
+    private readonly exemptExact;
     private readonly exemptPatterns;
     private readonly exemptPrefixes;
     private readonly keepTheBasics;
+    private readonly hiddenExact;
     private readonly hiddenPatterns;
     /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
     private static readonly pristineDefinitions;
