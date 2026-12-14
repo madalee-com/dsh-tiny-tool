@@ -209,8 +209,9 @@
         }
         setDraft({
           exemptTools: Array.isArray(value.exemptTools) ? value.exemptTools.slice() : [],
-          exemptPrefixes: Array.isArray(value.exemptPrefixes) ? value.exemptPrefixes.slice() : [],
+          exemptPatterns: Array.isArray(value.exemptPatterns) ? value.exemptPatterns.slice() : [],
           hideTools: Array.isArray(value.hideTools) ? value.hideTools.slice() : [],
+          hidePatterns: Array.isArray(value.hidePatterns) ? value.hidePatterns.slice() : [],
           keepTheBasics: typeof value.keepTheBasics === 'boolean' ? value.keepTheBasics : true,
         })
       }, [snapshot])
