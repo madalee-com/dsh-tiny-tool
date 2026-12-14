@@ -13,9 +13,11 @@ export const inject = ['tools']
 export const Config: z<TinyToolConfig> = z.object({
   exemptTools: z.array(z.string()),
   exemptPrefixes: z.array(z.string()),
+  exemptPatterns: z.array(z.string()).default([]),
   keepTheBasics: z.boolean().default(true),
   hideTools: z.array(z.string()).default([]),
   hideToolsPatterns: z.array(z.string()).default([]),
+  hidePatterns: z.array(z.string()).default([]),
 }).loose().volatile() as z<TinyToolConfig>
 
 function readField(source: Record<string, unknown>, key: string): unknown {
@@ -62,6 +64,8 @@ function normalizeConfig(config: unknown): TinyToolConfig {
     keepTheBasics: get('keepTheBasics', true) as boolean,
     hideTools: get('hideTools', []) as string[],
     hideToolsPatterns: get('hideToolsPatterns', []) as string[],
+    hidePatterns: get('hidePatterns', []) as string[],
+    exemptPatterns: get('exemptPatterns', []) as string[],
   }
 }
 
