@@ -63,6 +63,8 @@ export class TinyToolEngine {
   /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
   private static readonly pristineDefinitions = new WeakMap<object, (scope: unknown, toolSet: unknown) => unknown>()
   private static firstProjectionLogged = false
+  /** Last full tool catalog (including hidden tools), for the settings page. */
+  catalog: Array<{ name: string; description: string }> = []
 
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
@@ -107,6 +109,12 @@ export class TinyToolEngine {
     rawTools.definitions = (scope: unknown, toolSet: unknown) => {
       const defs = pristine(scope, toolSet)
       if (!Array.isArray(defs)) return defs
+      this.catalog = defs
+        .map((def: ToolSchema) => ({
+          name: typeof def?.name === 'string' ? def.name : '',
+          description: typeof def?.description === 'string' ? def.description : '',
+        }))
+        .filter((entry: { name: string }) => entry.name !== '')
       if (!TinyToolEngine.firstProjectionLogged) {
         TinyToolEngine.firstProjectionLogged = true
         const names = defs.map((d: ToolSchema) => d?.name).filter(Boolean)

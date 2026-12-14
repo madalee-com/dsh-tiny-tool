@@ -71,6 +71,7 @@ export function apply(ctx: Context, config: TinyToolConfig = {}) {
   console.error(
     `[dsh-tiny-tool] apply: rawKeys=${Object.keys(raw).join(',')} snapshot=${JSON.stringify(snapshot)}`,
   )
-  provideTinyToolRemote(ctx)
-  return new TinyToolEngine(ctx, snapshot)
+  const engine = new TinyToolEngine(ctx, snapshot)
+  provideTinyToolRemote(ctx, engine)
+  return engine
 }
