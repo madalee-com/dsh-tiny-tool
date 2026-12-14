@@ -37,16 +37,18 @@ const KEEP_THE_BASICS_TOOLS = [
 ] as const
 
 export interface TinyToolConfig {
-  /** Tool names to keep fully visible (no envelope). */
+  /** Regex patterns matched against tool names to keep fully visible (partial match). */
   exemptTools?: string[]
-  /** Tool name prefixes to keep fully visible (e.g. ['mnemon_']). */
+  /** Legacy literal name prefixes to keep fully visible (still honored). */
   exemptPrefixes?: string[]
   /**
    * Keep a fixed set of basic tools fully visible under their real name with
    * full parameters and no envelope. Defaults to true.
    */
   keepTheBasics?: boolean
+  /** Regex patterns matched against tool names to hide (partial match). */
   hideTools?: string[]
+  /** Legacy regex patterns to hide (still honored, merged into hideTools). */
   hideToolsPatterns?: string[]
 }
 
@@ -55,11 +57,10 @@ export interface TinyToolConfig {
  */
 export class TinyToolEngine {
   private readonly ctx: Context
-  private readonly exemptTools = new Set<string>()
-  private readonly exemptPrefixes = new Set<string>()
+  private readonly exemptPatterns: RegExp[]
+  private readonly exemptPrefixes: Set<string>
   private readonly keepTheBasics: boolean
-  private readonly hiddenTools = new Set<string>()
-  private readonly hiddenPatterns: RegExp[] = []
+  private readonly hiddenPatterns: RegExp[]
   /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
   private static readonly pristineDefinitions = new WeakMap<object, (scope: unknown, toolSet: unknown) => unknown>()
   private static firstProjectionLogged = false
@@ -69,25 +70,13 @@ export class TinyToolEngine {
   constructor(ctx: Context, config: TinyToolConfig = {}) {
     this.ctx = ctx
     console.error(`[dsh-tiny-tool] config received: ${JSON.stringify(config)}`)
-    if (config.exemptTools) {
-      for (const name of config.exemptTools) this.exemptTools.add(name)
-    }
-    if (config.exemptPrefixes) {
-      for (const prefix of config.exemptPrefixes) this.exemptPrefixes.add(prefix)
-    }
+    this.exemptPatterns = TinyToolEngine.compile(config.exemptTools ?? [])
+    this.exemptPrefixes = new Set(config.exemptPrefixes ?? [])
     this.keepTheBasics = config.keepTheBasics !== false
-    if (config.hideTools) {
-      for (const name of config.hideTools) this.hiddenTools.add(name)
-    }
-    if (config.hideToolsPatterns) {
-      for (const pattern of config.hideToolsPatterns) {
-        try {
-          this.hiddenPatterns.push(new RegExp(pattern))
-        } catch {
-          console.warn(`dsh-tiny-tool: ignoring invalid hideToolsPatterns entry: ${pattern}`)
-        }
-      }
-    }
+    this.hiddenPatterns = TinyToolEngine.compile([
+      ...(config.hideTools ?? []),
+      ...(config.hideToolsPatterns ?? []),
+    ])
     this.patchDefinitions()
   }
 
@@ -220,15 +209,27 @@ export class TinyToolEngine {
     return def
   }
 
+  /** Compile patterns, skipping invalid regexes with a warning. */
+  private static compile(patterns: readonly string[]): RegExp[] {
+    const compiled: RegExp[] = []
+    for (const pattern of patterns) {
+      try {
+        compiled.push(new RegExp(pattern))
+      } catch {
+        console.warn(`dsh-tiny-tool: ignoring invalid pattern: ${pattern}`)
+      }
+    }
+    return compiled
+  }
+
   /** True when a tool is hidden from context (registered, not listed). */
   private isHidden(name: string): boolean {
-    if (this.hiddenTools.has(name)) return true
     return this.hiddenPatterns.some((pattern) => pattern.test(name))
   }
 
   /** True when a tool name should stay fully visible. */
   private isExempt(name: string): boolean {
-    if (this.exemptTools.has(name)) return true
+    if (this.exemptPatterns.some((pattern) => pattern.test(name))) return true
     for (const prefix of this.exemptPrefixes) {
       if (name.startsWith(prefix)) return true
     }
