@@ -93,6 +93,8 @@
       tools: 'Tools',
       toolsError: 'Tool list unavailable.',
       noTools: 'No tools registered.',
+      noMatches: 'No tools match.',
+      search: 'Search tools…',
       exempt: 'Exempt',
       hide: 'Hide',
       prefixes: 'Exempt prefixes',
@@ -113,6 +115,8 @@
       tools: '工具',
       toolsError: '工具列表不可用。',
       noTools: '没有已注册的工具。',
+      noMatches: '没有匹配的工具。',
+      search: '搜索工具…',
       exempt: '豁免',
       hide: '隐藏',
       prefixes: '豁免前缀',
@@ -181,6 +185,7 @@
       const [saving, setSaving] = React.useState(false)
       const [error, setError] = React.useState('')
       const [prefixInput, setPrefixInput] = React.useState('')
+      const [search, setSearch] = React.useState('')
       const { tools, error: toolsError } = useTools(ctx)
 
       React.useEffect(() => {
@@ -268,6 +273,13 @@
       }
       if (!draft) return React.createElement('p', { className: 'dtt-help' }, t('loading'))
 
+      const needle = search.trim().toLowerCase()
+      const filtered = needle
+        ? tools.filter((tool: any) =>
+            (tool.name || '').toLowerCase().includes(needle) ||
+            (tool.description || '').toLowerCase().includes(needle))
+        : tools
+
       const row = (tool: any) =>
         React.createElement('tr', { key: tool.name },
           React.createElement('td', null,
@@ -294,17 +306,27 @@
         React.createElement('p', { className: 'dtt-hint' }, t('intro')),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('tools')),
+          React.createElement('div', { className: 'dtt-toolbar' },
+            React.createElement('input', {
+              className: 'dtt-input',
+              value: search,
+              placeholder: t('search'),
+              'aria-label': t('search'),
+              onChange: (e: any) => setSearch(e.currentTarget.value),
+            })),
           toolsError
             ? React.createElement('p', { className: 'dtt-error' }, toolsError)
             : tools.length === 0
               ? React.createElement('p', { className: 'dtt-hint' }, t('noTools'))
-              : React.createElement('div', { className: 'dtt-scroll' },
-                React.createElement('table', { className: 'dtt-table' },
-                  React.createElement('thead', null, React.createElement('tr', null,
-                    React.createElement('th', null, t('tools')),
-                    React.createElement('th', { className: 'dtt-colCheck' }, t('exempt')),
-                    React.createElement('th', { className: 'dtt-colCheck' }, t('hide')))),
-                  React.createElement('tbody', null, tools.map(row)))),
+              : filtered.length === 0
+                ? React.createElement('p', { className: 'dtt-hint' }, t('noMatches'))
+                : React.createElement('div', { className: 'dtt-scroll' },
+                  React.createElement('table', { className: 'dtt-table' },
+                    React.createElement('thead', null, React.createElement('tr', null,
+                      React.createElement('th', null, t('tools')),
+                      React.createElement('th', { className: 'dtt-colCheck' }, t('exempt')),
+                      React.createElement('th', { className: 'dtt-colCheck' }, t('hide')))),
+                    React.createElement('tbody', null, filtered.map(row)))),
         ),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('prefixes')),
