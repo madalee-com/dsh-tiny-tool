@@ -77,6 +77,49 @@ export class TinyToolEngine {
     this.hiddenExact = new Set(config.hideTools ?? [])
     this.hiddenPatterns = TinyToolEngine.compile(config.hidePatterns ?? [])
     this.patchDefinitions()
+    this.installPreExecuteUnwrap()
+  }
+
+  /**
+   * Unwrap the run envelope before the harness runs `tools/pre-execute` policy
+   * hooks. Those hooks see the model's raw arguments, so an argument-aware
+   * policy (e.g. PowerContext host-Scope routing) would deny the envelope
+   * `{operation, parameters}` before the execute wrapper can unwrap it.
+   * Replacing `exec.arguments` with the inner parameters keeps the envelope
+   * transparent to every policy stage; `help` and bare-params calls are left
+   * for the execute wrapper, which already handles them.
+   */
+  private installPreExecuteUnwrap(): void {
+    const ctx = this.ctx as any
+    if (!ctx || typeof ctx.on !== 'function') return
+    ctx.on('tools/pre-execute', async (exec: any, next: () => Promise<unknown>) => {
+      const args = exec?.arguments
+      if (
+        this.isEnvelopedTool(exec?.name) &&
+        args !== null && typeof args === 'object' && !Array.isArray(args) &&
+        (args as Record<string, unknown>).operation === 'run'
+      ) {
+        let params: unknown = (args as Record<string, unknown>).parameters
+        if (typeof params === 'string') {
+          try {
+            params = JSON.parse(params)
+          } catch {
+            params = undefined
+          }
+        }
+        if (params !== null && typeof params === 'object' && !Array.isArray(params)) {
+          exec.arguments = params
+        }
+      }
+      return next()
+    })
+  }
+
+  /** True when calls to this name are shown with the envelope schema. */
+  private isEnvelopedTool(name: unknown): boolean {
+    if (typeof name !== 'string' || name === '') return false
+    if (name.startsWith('use_') || this.isHidden(name) || this.isExempt(name)) return false
+    return true
   }
 
   /**

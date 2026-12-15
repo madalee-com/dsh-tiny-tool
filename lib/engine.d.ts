@@ -44,6 +44,18 @@ export declare class TinyToolEngine {
     }>;
     constructor(ctx: Context, config?: TinyToolConfig);
     /**
+     * Unwrap the run envelope before the harness runs `tools/pre-execute` policy
+     * hooks. Those hooks see the model's raw arguments, so an argument-aware
+     * policy (e.g. PowerContext host-Scope routing) would deny the envelope
+     * `{operation, parameters}` before the execute wrapper can unwrap it.
+     * Replacing `exec.arguments` with the inner parameters keeps the envelope
+     * transparent to every policy stage; `help` and bare-params calls are left
+     * for the execute wrapper, which already handles them.
+     */
+    private installPreExecuteUnwrap;
+    /** True when calls to this name are shown with the envelope schema. */
+    private isEnvelopedTool;
+    /**
      * Wrap the raw ToolsService's `definitions()` projection (reached through
      * the traceable proxy's `symbols.original`) so every managed definition is
      * enveloped at project time: trimmed description, envelope parameters, and
