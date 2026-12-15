@@ -1,6 +1,6 @@
 # Handoff — dsh-tiny-tool (2026-12-13)
 
-Repo: `/home/agotenshi/Saturn/dsh-tiny-tool` (package `dsh-tiny-tool`, current version **0.3.0**, pushed to `origin/master`).
+Repo: `/home/agotenshi/Saturn/dsh-tiny-tool` (package `dsh-tiny-tool`, current version **0.4.6**, pushed to `origin/master`).
 DSH host install: `/home/agotenshi/.npm-global/lib/node_modules/@deepseek-ai/dsh/`. Web GUI: `http://127.0.0.1:3080`.
 
 ## What this session built
@@ -27,3 +27,9 @@ DSH host install: `/home/agotenshi/.npm-global/lib/node_modules/@deepseek-ai/dsh
 
 - Live-verify `hideTools`/`hideToolsPatterns` in a scratch profile.
 - Tiny-tools settings card redesign (out of scope last session).
+
+## Addendum — 2026-12-15 (later same day)
+
+- **MCP powercontext failure — root cause + fix.** powercontext-dsh registers a `tools/pre-execute` policy hook that inspects raw `exec.arguments` before dispatch (host-Scope routing, secret refusal, mutating-op approval). The tiny-tool envelope `{operation, parameters}` has no top-level `scope_id`, so every enveloped call was denied before the engine's `execute` unwrap ran. Fix: `TinyToolEngine.installPreExecuteUnwrap()` (src/engine.ts) rewrites run-envelope args to the inner parameters in a pre-execute listener; help/bare/exempt/hidden/basic/`use_` calls pass through. Tests: `scripts/test-pre-execute.mjs` (12 checks, in `npm run verify`). Assumption: cordis runs waterfall listeners in registration order and the bundle loads tiny-tool before powercontext.
+- **Empty-`parameters` fix.** A `run` with `parameters: {}` on a tool that declares required params now throws `Missing "parameters"` plus the full schema help instead of passing `{}` through to the server. Live path: the pre-execute hook unwraps first, so the bare-branch required-params check fires; direct wrapper calls hit the envelope-branch check.
+- Settings card redesign, live checks of powercontext call / `hideTools` / `hidePatterns` / empty-params error all still pending a host restart (agent cannot restart the host).

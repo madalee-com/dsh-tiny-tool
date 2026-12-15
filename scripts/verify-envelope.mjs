@@ -50,6 +50,13 @@ check('missing params throws', threw)
 check('error message points to run + parameters', msg.includes('run'))
 check('error message includes full help', msg.includes('Parameters:'))
 
+let threwEmpty = false
+let msgEmpty = ''
+try { await search.execute({ operation: 'run', parameters: {} }, {}) } catch (err) { threwEmpty = true; msgEmpty = String(err) }
+check('empty params throws', threwEmpty)
+check('empty params error points to run + parameters', msgEmpty.includes('run'))
+check('empty params error includes full help', msgEmpty.includes('Parameters:'))
+
 // hide-tools projection checks (fresh defs, fresh engine)
 const hideDefs = [
   { name: 'web_search', description: 'Search the web. Extra.', parameters: searchSchema, execute: async () => 'w' },
