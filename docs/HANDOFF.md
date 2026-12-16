@@ -43,6 +43,6 @@ DSH host install: `/home/agotenshi/.npm-global/lib/node_modules/@deepseek-ai/dsh
   - empty-parameter `run` on a tool that declares inputs is denied pre-policy with `Missing "parameters"` + full help (`pristineSchemas` map) instead of a provider scope denial.
   - `help` envelope keeps inner params alongside the HELP_CALL marker so policy hooks still see required keys; the wrapper answers with the original help text.
   - debugging logs added mid-saga were removed in `c22198a`.
-- **Deploy state**: released **0.4.8** (UI polish: merged Tools description, dividers; pushed to `origin/master`); profile `web` now installs `github:madalee-com/dsh-tiny-tool` (default branch) via pnpm — resolved 0.4.7, engine.js md5 `62c81db4…` matches the workspace build. The `/tmp` tarball pin is retired; a dsh restart is needed to load 0.4.7.
+- **Deploy state**: released **0.4.9** (fix: help renders as text via the marker path instead of falling through to the tool renderer and reporting "failed: unknown error"; regression test `scripts/test-help-render.mjs`; pushed to `origin/master`); profile `web` installs `github:madalee-com/dsh-tiny-tool` (default branch) via pnpm; a dsh restart is needed to load the new engine.
 - Tests: `npm run verify` (test-envelope, test-pre-execute, test-help-call, verify-envelope) all PASS; typecheck clean.
 - Still open: live check of `hideTools`/`hidePatterns`; push commits when the user confirms.
