@@ -296,10 +296,19 @@ export class TinyToolEngine {
       const originalOutput = def.output
       def.output = {
         schema: {},
-        render: (args: unknown, value: unknown) =>
-          typeof value === 'string' && (args as { operation?: unknown } | undefined)?.operation === 'help'
+        render: (args: unknown, value: unknown) => {
+          // The pre-execute unwrap answers `help` with a bare `{[HELP_CALL]:true}`
+          // marker, so `operation` is absent at render time. Detect the marker (and
+          // the direct `operation:"help"` shape) so the help string is rendered as
+          // text instead of falling through to the tool's own renderer, which would
+          // treat the string as a failed result (e.g. gitea "failed: unknown error").
+          const envelopeArgs = args as Record<PropertyKey, unknown> | undefined
+          const isHelp = typeof value === 'string'
+            && (envelopeArgs?.operation === 'help' || envelopeArgs?.[HELP_CALL] === true)
+          return isHelp
             ? [{ type: 'text' as const, text: value }]
-            : originalOutput.render(args, value),
+            : originalOutput.render(args, value)
+        },
       }
     }
 

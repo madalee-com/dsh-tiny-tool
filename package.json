@@ -42,7 +42,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && tsdown --no-clean && mv lib/client.cjs lib/client.js && mv lib/client.cjs.map lib/client.js.map && echo build-ok",
     "typecheck": "tsc --noEmit",
-    "verify": "node scripts/test-envelope.mjs && node scripts/test-pre-execute.mjs && node scripts/test-help-call.mjs && node scripts/verify-envelope.mjs"
+    "verify": "node scripts/test-envelope.mjs && node scripts/test-pre-execute.mjs && node scripts/test-help-call.mjs && node scripts/test-help-render.mjs && node scripts/verify-envelope.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
