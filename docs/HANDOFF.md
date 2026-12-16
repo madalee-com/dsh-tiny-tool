@@ -33,3 +33,16 @@ DSH host install: `/home/agotenshi/.npm-global/lib/node_modules/@deepseek-ai/dsh
 - **MCP powercontext failure — root cause + fix.** powercontext-dsh registers a `tools/pre-execute` policy hook that inspects raw `exec.arguments` before dispatch (host-Scope routing, secret refusal, mutating-op approval). The tiny-tool envelope `{operation, parameters}` has no top-level `scope_id`, so every enveloped call was denied before the engine's `execute` unwrap ran. Fix: `TinyToolEngine.installPreExecuteUnwrap()` (src/engine.ts) rewrites run-envelope args to the inner parameters in a pre-execute listener; help/bare/exempt/hidden/basic/`use_` calls pass through. Tests: `scripts/test-pre-execute.mjs` (12 checks, in `npm run verify`). Assumption: cordis runs waterfall listeners in registration order and the bundle loads tiny-tool before powercontext.
 - **Empty-`parameters` fix.** A `run` with `parameters: {}` on a tool that declares required params now throws `Missing "parameters"` plus the full schema help instead of passing `{}` through to the server. Live path: the pre-execute hook unwraps first, so the bare-branch required-params check fires; direct wrapper calls hit the envelope-branch check.
 - Settings card redesign, live checks of powercontext call / `hideTools` / `hidePatterns` / empty-params error all still pending a host restart (agent cannot restart the host).
+
+## Addendum — 2026-12-16 (powercontext saga resolved)
+
+- **Live outcome**: user confirmed the settings UI redesign works and powercontext now behaves correctly after exemption.
+- **Final resolution for policy-gated MCP tools**: powercontext is excluded via `exemptPatterns: [engram_.*, mcp__powercontext__.*]` in `~/.dsh/profiles/web/cordis.patch.yml` (backup `cordis.patch.yml.pre-exempt-*` alongside). Those tools project natively (real names/descriptions/params). Rationale: provider pre-execute guards and bridge schema validation want raw args, and the envelope hid required fields behind opaque `parameters` — zero benefit for policy-gated tools.
+- **Engine changes this cycle** (commits `9e475c9`, `62d638a`, `307fc85`, `c22198a` — local, NOT pushed):
+  - pre-execute unwrap listener registers with `{ prepend: true }` so it runs before every other policy hook.
+  - empty-parameter `run` on a tool that declares inputs is denied pre-policy with `Missing "parameters"` + full help (`pristineSchemas` map) instead of a provider scope denial.
+  - `help` envelope keeps inner params alongside the HELP_CALL marker so policy hooks still see required keys; the wrapper answers with the original help text.
+  - debugging logs added mid-saga were removed in `c22198a`.
+- **Deploy state**: profile `web` installs `file:/tmp/dsh-tiny-tool-0.4.6.tgz` via pnpm; installed engine.js md5 `62c81db4…` matches the workspace build. **Unpin back to the GitHub specifier only when the user says so.**
+- Tests: `npm run verify` (test-envelope, test-pre-execute, test-help-call, verify-envelope) all PASS; typecheck clean.
+- Still open: live check of `hideTools`/`hidePatterns`; push commits when the user confirms.
