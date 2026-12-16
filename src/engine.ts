@@ -15,6 +15,9 @@ import {
 } from './envelope.js'
 import { hasRequiredParameters, hasDeclaredProperties } from './envelope.js'
 
+/** Marker argument key the proxy answers `operation: help` calls with. */
+export const HELP_CALL = Symbol('tiny-tool-help')
+
 export type ToolSchema = {
   name: string
   description: string
@@ -81,13 +84,13 @@ export class TinyToolEngine {
   }
 
   /**
-   * Unwrap the run envelope before the harness runs `tools/pre-execute` policy
+   * Unwrap the envelope before the harness runs `tools/pre-execute` policy
    * hooks. Those hooks see the model's raw arguments, so an argument-aware
    * policy (e.g. PowerContext host-Scope routing) would deny the envelope
    * `{operation, parameters}` before the execute wrapper can unwrap it.
-   * Replacing `exec.arguments` with the inner parameters keeps the envelope
-   * transparent to every policy stage; `help` and bare-params calls are left
-   * for the execute wrapper, which already handles them.
+   * `run` becomes the inner parameters; `help` becomes a bare marker object
+   * the execute wrapper answers with the original help text, so policy hooks
+   * never see envelope arguments at all.
    */
   private installPreExecuteUnwrap(): void {
     const ctx = this.ctx as any
@@ -97,9 +100,16 @@ export class TinyToolEngine {
       if (
         this.isEnvelopedTool(exec?.name) &&
         args !== null && typeof args === 'object' && !Array.isArray(args) &&
-        (args as Record<string, unknown>).operation === 'run'
+        typeof (args as Record<string, unknown>).operation === 'string'
       ) {
-        let params: unknown = (args as Record<string, unknown>).parameters
+        const envelope = args as Record<string, unknown>
+        if (envelope.operation === 'help') {
+          const helpArgs: Record<PropertyKey, unknown> = {}
+          helpArgs[HELP_CALL] = true
+          exec.arguments = helpArgs
+          return next()
+        }
+        let params: unknown = envelope.parameters
         if (typeof params === 'string') {
           try {
             params = JSON.parse(params)
@@ -107,9 +117,9 @@ export class TinyToolEngine {
             params = undefined
           }
         }
-        if (params !== null && typeof params === 'object' && !Array.isArray(params)) {
-          exec.arguments = params
-        }
+        exec.arguments = params !== null && typeof params === 'object' && !Array.isArray(params)
+          ? params
+          : {}
       }
       return next()
     })
@@ -203,6 +213,9 @@ export class TinyToolEngine {
       // The harness may unwrap the envelope and pass the raw parameters object;
       // a missing `operation` is treated as an implicit run.
       if (args !== null && typeof args === 'object' && !Array.isArray(args) && !('operation' in args)) {
+        if ((args as Record<PropertyKey, unknown>)[HELP_CALL] === true) {
+          return help()
+        }
         // The harness may unwrap the envelope and pass `{parameters: {...}}`.
         let params: unknown = args
         const raw = (args as Record<string, unknown>).parameters

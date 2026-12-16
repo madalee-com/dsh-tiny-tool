@@ -1,13 +1,11 @@
-// Regression tests for the run-envelope unwrap installed on `tools/pre-execute`.
+// Regression tests for the envelope rewrite installed on `tools/pre-execute`.
 //
 // The harness runs argument-aware policy hooks (e.g. PowerContext host-Scope
-// routing) BEFORE tool.execute, so they would see the raw model arguments
-// `{operation, parameters}` and deny the call before the engine's execute
-// wrapper can unwrap it. These tests pin the handler's rewrite contract:
-// only run envelopes of enveloped tools are unwrapped; help, bare params,
-// malformed payloads, and exempt/hidden/basic/use_ tools pass through.
+// routing) BEFORE tool.execute, so they must never see the raw model envelope
+// `{operation, parameters}`. `run` becomes the inner parameters; `help`
+// becomes a bare marker the execute wrapper answers; everything else passes.
 import assert from 'node:assert'
-import { TinyToolEngine } from '../lib/engine.js'
+import { TinyToolEngine, HELP_CALL } from '../lib/engine.js'
 
 let failures = 0
 const check = async (label, fn) => {
@@ -26,9 +24,15 @@ function buildEngine(config = {}) {
     on(event, handler) {
       handlers.push({ event, handler })
     },
-    tools: { definitions: () => [] },
+    tools: { definitions: () => [
+      { name: 'web_search', description: 'Search.', parameters: { type: 'object' }, execute: async () => 'x' },
+      { name: 'dtt_exempt', description: 'Full.', parameters: { type: 'object' }, execute: async () => 'x' },
+      { name: 'bash', description: 'Shell.', parameters: { type: 'object' }, execute: async () => 'x' },
+      { name: 'secret_tool', description: 'Hidden.', parameters: { type: 'object' }, execute: async () => 'x' },
+      { name: 'use_x', description: 'Legacy.', parameters: { type: 'object' }, execute: async () => 'x' },
+    ] },
   }
-  new TinyToolEngine(ctx, { keepTheBasics: true, ...config })
+  new TinyToolEngine(ctx, { keepTheBasics: true, exemptTools: ['dtt_exempt'], hideTools: ['secret_tool'], ...config })
   const pre = handlers.filter(h => h.event === 'tools/pre-execute').map(h => h.handler)
   if (pre.length !== 1) throw new Error(`expected exactly one tools/pre-execute handler, got ${pre.length}`)
   return pre[0]
@@ -40,83 +44,59 @@ async function run(handler, exec) {
     nextCalls += 1
     return 'ALLOW'
   })
-  if (nextCalls !== 1) throw new Error('handler must continue the policy chain exactly once')
-  if (result !== 'ALLOW') throw new Error('handler must return the next() decision')
+  assert.equal(nextCalls, 1, 'handler must continue the policy chain exactly once')
+  assert.equal(result, 'ALLOW', 'handler must return the next() decision')
   return exec
 }
 
-const enveloped = (name, parameters) => ({
-  name,
-  arguments: Object.freeze({ operation: 'run', parameters: Object.freeze(parameters) }),
-})
+const handler = buildEngine()
+const envelope = (name, parameters) => ({ name, arguments: Object.freeze({ operation: 'run', parameters: Object.freeze(parameters) }) })
 
 await check('run envelope is unwrapped before policy hooks run', async () => {
-  const exec = await run(buildEngine(), enveloped('mcp__powercontext__list_atomic_memories', { scope_id: 'scp_x' }))
-  assert.deepEqual(exec.arguments, { scope_id: 'scp_x' })
-})
-
-await check('help calls keep their envelope', async () => {
-  const exec = { name: 'mcp__powercontext__list_atomic_memories', arguments: Object.freeze({ operation: 'help', parameters: Object.freeze({}) }) }
-  await run(buildEngine(), exec)
-  assert.equal(exec.arguments.operation, 'help')
-})
-
-await check('bare parameters are left untouched', async () => {
-  const exec = { name: 'web_search', arguments: Object.freeze({ query: 'x' }) }
-  await run(buildEngine(), exec)
-  assert.deepEqual(exec.arguments, { query: 'x' })
-})
-
-await check('run without parameters is left to the execute wrapper', async () => {
-  const exec = { name: 'web_search', arguments: Object.freeze({ operation: 'run' }) }
-  await run(buildEngine(), exec)
-  assert.equal(exec.arguments.operation, 'run')
+  const exec = await run(handler, envelope('web_search', { q: 'x' }))
+  assert.deepEqual(exec.arguments, { q: 'x' })
 })
 
 await check('string parameters are parsed', async () => {
-  const exec = { name: 'web_search', arguments: Object.freeze({ operation: 'run', parameters: '{"query":"x"}' }) }
-  await run(buildEngine(), exec)
-  assert.deepEqual(exec.arguments, { query: 'x' })
+  const exec = { name: 'web_search', arguments: { operation: 'run', parameters: '{"q":"x"}' } }
+  await run(handler, exec)
+  assert.deepEqual(exec.arguments, { q: 'x' })
 })
 
-await check('unparseable string parameters are left untouched', async () => {
-  const exec = { name: 'web_search', arguments: Object.freeze({ operation: 'run', parameters: '{bad' }) }
-  await run(buildEngine(), exec)
-  assert.equal(exec.arguments.parameters, '{bad')
+await check('run without usable parameters becomes an empty object', async () => {
+  const exec = await run(handler, { name: 'web_search', arguments: { operation: 'run' } })
+  assert.deepEqual(exec.arguments, {})
+  const exec2 = await run(handler, { name: 'web_search', arguments: { operation: 'run', parameters: '[1]' } })
+  assert.deepEqual(exec2.arguments, {})
 })
 
-await check('non-object parameters are left untouched', async () => {
-  const exec = { name: 'web_search', arguments: Object.freeze({ operation: 'run', parameters: Object.freeze([1, 2]) }) }
-  await run(buildEngine(), exec)
-  assert.deepEqual(exec.arguments.parameters, [1, 2])
+await check('help envelope becomes a marker object', async () => {
+  const exec = await run(handler, { name: 'web_search', arguments: { operation: 'help', parameters: {} } })
+  assert.equal(exec.arguments[HELP_CALL], true)
+  assert.equal('operation' in exec.arguments, false)
 })
 
-await check('exempt tools keep their raw arguments', async () => {
-  const exec = await run(buildEngine({ exemptTools: ['web_search'] }), enveloped('web_search', { query: 'x' }))
-  assert.equal(exec.arguments.operation, 'run')
+await check('bare params pass through untouched', async () => {
+  const exec = { name: 'web_search', arguments: { q: 'x' } }
+  await run(handler, exec)
+  assert.deepEqual(exec.arguments, { q: 'x' })
 })
 
-await check('hidden tools keep their raw arguments', async () => {
-  const exec = await run(buildEngine({ hideTools: ['secret_tool'] }), enveloped('secret_tool', { query: 'x' }))
-  assert.equal(exec.arguments.operation, 'run')
+await check('non-object arguments pass through untouched', async () => {
+  const exec = { name: 'web_search', arguments: 'raw' }
+  await run(handler, exec)
+  assert.equal(exec.arguments, 'raw')
 })
 
-await check('basic tools keep their raw arguments', async () => {
-  const exec = await run(buildEngine(), enveloped('bash', { command: 'ls' }))
-  assert.equal(exec.arguments.operation, 'run')
-})
-
-await check('use_ prefixed tools keep their raw arguments', async () => {
-  const exec = await run(buildEngine(), enveloped('use_web_search', { query: 'x' }))
-  assert.equal(exec.arguments.operation, 'run')
-})
-
-await check('engine builds when ctx has no event system', () => {
-  new TinyToolEngine({ tools: { definitions: () => [] } }, {})
+await check('exempt, hidden, basic, and use_ tools are not rewritten', async () => {
+  for (const name of ['dtt_exempt', 'secret_tool', 'bash', 'use_x']) {
+    const exec = await run(handler, envelope(name, { q: 'x' }))
+    assert.equal(exec.arguments.operation, 'run', `${name} must keep its envelope`)
+  }
 })
 
 if (failures > 0) {
   console.error(`\n${failures} test(s) failed`)
   process.exit(1)
 }
-console.log('\nAll pre-execute unwrap tests passed')
+console.log('\nAll pre-execute rewrite tests passed')

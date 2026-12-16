@@ -1,4 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis';
+/** Marker argument key the proxy answers `operation: help` calls with. */
+export declare const HELP_CALL: unique symbol;
 export type ToolSchema = {
     name: string;
     description: string;
@@ -44,13 +46,13 @@ export declare class TinyToolEngine {
     }>;
     constructor(ctx: Context, config?: TinyToolConfig);
     /**
-     * Unwrap the run envelope before the harness runs `tools/pre-execute` policy
+     * Unwrap the envelope before the harness runs `tools/pre-execute` policy
      * hooks. Those hooks see the model's raw arguments, so an argument-aware
      * policy (e.g. PowerContext host-Scope routing) would deny the envelope
      * `{operation, parameters}` before the execute wrapper can unwrap it.
-     * Replacing `exec.arguments` with the inner parameters keeps the envelope
-     * transparent to every policy stage; `help` and bare-params calls are left
-     * for the execute wrapper, which already handles them.
+     * `run` becomes the inner parameters; `help` becomes a bare marker object
+     * the execute wrapper answers with the original help text, so policy hooks
+     * never see envelope arguments at all.
      */
     private installPreExecuteUnwrap;
     /** True when calls to this name are shown with the envelope schema. */
