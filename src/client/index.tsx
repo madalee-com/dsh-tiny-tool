@@ -333,8 +333,8 @@
       return React.createElement('div', { className: 'dtt-root' },
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('tools')),
-          React.createElement('p', { className: 'dtt-hint' }, t('toolsHint')),
           React.createElement('hr', { className: 'dtt-divider' }),
+          React.createElement('p', { className: 'dtt-hint' }, t('toolsHint')),
           React.createElement('div', { className: 'dtt-toolbar' },
             React.createElement('input', {
               className: 'dtt-input',
