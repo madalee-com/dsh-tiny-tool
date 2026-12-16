@@ -331,6 +331,7 @@
             })))
 
       return React.createElement('div', { className: 'dtt-root' },
+        React.createElement('hr', { className: 'dtt-divider' }),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('tools')),
           React.createElement('hr', { className: 'dtt-divider' }),
