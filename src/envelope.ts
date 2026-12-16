@@ -55,6 +55,13 @@ export function parseEnvelopeArguments(args: unknown): EnvelopeArguments {
   return { operation, parameters: parameters as Record<string, unknown> }
 }
 
+/** True when the base tool schema declares any input properties. */
+export function hasDeclaredProperties(parameters: unknown): boolean {
+  const props = (parameters as { properties?: unknown } | undefined)?.properties
+  return typeof props === 'object' && props !== null && !Array.isArray(props)
+    && Object.keys(props).length > 0
+}
+
 /** True when the base tool schema declares required properties. */
 export function hasRequiredParameters(parameters: unknown): boolean {
   return Array.isArray((parameters as { required?: unknown } | undefined)?.required)

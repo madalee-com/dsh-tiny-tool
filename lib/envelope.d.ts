@@ -10,6 +10,8 @@ export interface EnvelopeArguments {
  * messages; callers turn those into tool errors.
  */
 export declare function parseEnvelopeArguments(args: unknown): EnvelopeArguments;
+/** True when the base tool schema declares any input properties. */
+export declare function hasDeclaredProperties(parameters: unknown): boolean;
 /** True when the base tool schema declares required properties. */
 export declare function hasRequiredParameters(parameters: unknown): boolean;
 /** Compose the help text returned for `operation: "help"`. */

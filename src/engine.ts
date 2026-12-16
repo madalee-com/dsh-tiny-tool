@@ -13,7 +13,7 @@ import {
   renderHelp,
   extractFirstSentence,
 } from './envelope.js'
-import { hasRequiredParameters } from './envelope.js'
+import { hasRequiredParameters, hasDeclaredProperties } from './envelope.js'
 
 export type ToolSchema = {
   name: string
@@ -193,6 +193,7 @@ export class TinyToolEngine {
 
     const originalDescription = def.description ?? ''
     const originalParameters = def.parameters ?? {}
+    const declaresInput = hasRequiredParameters(originalParameters) || hasDeclaredProperties(originalParameters)
     def.description = extractFirstSentence(originalDescription)
     def.parameters = ENVELOPE_SCHEMA
 
@@ -217,7 +218,7 @@ export class TinyToolEngine {
           }
         }
         const usable = params !== null && typeof params === 'object' && !Array.isArray(params)
-        if (hasRequiredParameters(originalParameters) && (!usable || Object.keys(params as object).length === 0)) {
+        if (declaresInput && (!usable || Object.keys(params as object).length === 0)) {
           throw new Error(`Missing "parameters".\n\n${help()}`)
         }
         return originalExecute(params as Record<string, unknown>, exec)
@@ -231,7 +232,7 @@ export class TinyToolEngine {
       if (envelope.operation === 'help') {
         return help()
       }
-      if (hasRequiredParameters(originalParameters)
+      if (declaresInput
         && (!envelope.parameters || Object.keys(envelope.parameters).length === 0)) {
         throw new Error(`Missing "parameters". Call with operation "run" and JSON arguments in "parameters".\n\n${help()}`)
       }

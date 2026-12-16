@@ -84,5 +84,26 @@ const badCtx = { tools: { definitions: () => [...defs] }, on: () => {} }
 new TinyToolEngine(badCtx, { hidePatterns: ['[invalid('] })
 check('invalid pattern does not throw', badCtx.tools.definitions().length > 0)
 
+// Loose schemas: properties declared but no `required` — an empty run must
+// surface usage instead of reaching the proxied tool.
+const looseSchema = { type: 'object', properties: { handoff_id: { type: 'string' } } }
+const looseDefs = [
+  { name: 'loose_tool', description: 'Loose.', parameters: looseSchema, execute: async (args) => `loose:${JSON.stringify(args)}` },
+  { name: 'noargs_tool', description: 'No args.', parameters: { type: 'object' }, execute: async () => 'noargs-ok' },
+]
+const looseCtx = { tools: { definitions: () => looseDefs }, on: () => {} }
+new TinyToolEngine(looseCtx, { keepTheBasics: false })
+const looseProjected = looseCtx.tools.definitions()
+const loose = looseProjected.find(t => t.name === 'loose_tool')
+const noargs = looseProjected.find(t => t.name === 'noargs_tool')
+
+let looseThrew = false
+let looseMsg = ''
+try { await loose.execute({ operation: 'run' }, {}) } catch (err) { looseThrew = true; looseMsg = String(err) }
+check('loose schema: run without params throws', looseThrew)
+check('loose schema: error includes full help', looseMsg.includes('Parameters:'))
+check('loose schema: run with params forwards', (await loose.execute({ operation: 'run', parameters: { handoff_id: 'h1' } }, {})) === 'loose:{"handoff_id":"h1"}')
+check('no-arg tool: empty run forwards', (await noargs.execute({ operation: 'run' }, {})) === 'noargs-ok')
+
 console.log(ok ? '\nRESULT: PASS' : '\nRESULT: FAIL')
 process.exit(ok ? 0 : 1)
