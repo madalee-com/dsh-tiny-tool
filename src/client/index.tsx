@@ -101,6 +101,7 @@
     const en = {
       intro: 'Choose which tools keep their full schema. Everything else is slimmed to a trimmed description plus a run/help envelope.',
       tools: 'Tools',
+      toolsHint: 'One row per registered tool. Exempt keeps the full original schema and description for that tool instead of the slimmed envelope; Hide removes it from the model context entirely (it stays registered and callable by name). Search filters the rows; changes apply with Save below.',
       toolsError: 'Tool list unavailable.',
       noTools: 'No tools registered.',
       noMatches: 'No tools match.',
@@ -128,6 +129,7 @@
     const zh: typeof en = {
       intro: '选择哪些工具保留完整 schema，其余工具精简为简短描述加 run/help 信封。',
       tools: '工具',
+      toolsHint: '每个已注册工具一行。勾选 Exempt（豁免）可保留该工具的完整原始 schema 与描述，不套用精简信封；勾选 Hide（隐藏）会将其完全移出模型上下文（仍已注册、可按名称调用）。搜索可过滤行，底部 Save 保存后生效。',
       toolsError: '工具列表不可用。',
       noTools: '没有已注册的工具。',
       noMatches: '没有匹配的工具。',
@@ -333,6 +335,7 @@
         React.createElement('p', { className: 'dtt-hint' }, t('intro')),
         React.createElement('section', { className: 'dtt-section' },
           React.createElement('h3', { className: 'dtt-sectionTitle' }, t('tools')),
+          React.createElement('p', { className: 'dtt-hint' }, t('toolsHint')),
           React.createElement('div', { className: 'dtt-toolbar' },
             React.createElement('input', {
               className: 'dtt-input',
