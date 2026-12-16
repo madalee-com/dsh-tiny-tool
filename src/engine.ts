@@ -92,20 +92,43 @@ export class TinyToolEngine {
    * the execute wrapper answers with the original help text, so policy hooks
    * never see envelope arguments at all.
    */
+  /** Pristine schema per enveloped tool name, for pre-policy usage errors. */
+  private pristineSchemas = new Map<string, { description: string; parameters: Record<string, unknown> }>()
+
+  private declaresInput(parameters: unknown): boolean {
+    return hasRequiredParameters(parameters) || hasDeclaredProperties(parameters)
+  }
+
   private installPreExecuteUnwrap(): void {
     const ctx = this.ctx as any
-    if (!ctx || typeof ctx.on !== 'function') return
+    if (!ctx || typeof ctx.on !== 'function') {
+      console.error('[tiny-tool] no ctx.on available; pre-execute unwrap NOT installed')
+      return
+    }
     ctx.on('tools/pre-execute', async (exec: any, next: () => Promise<unknown>) => {
       const args = exec?.arguments
-      if (
-        this.isEnvelopedTool(exec?.name) &&
+      const name = exec?.name
+      const enveloped = this.isEnvelopedTool(name) &&
         args !== null && typeof args === 'object' && !Array.isArray(args) &&
         typeof (args as Record<string, unknown>).operation === 'string'
-      ) {
+      if (enveloped) {
         const envelope = args as Record<string, unknown>
         if (envelope.operation === 'help') {
           const helpArgs: Record<PropertyKey, unknown> = {}
           helpArgs[HELP_CALL] = true
+          // Preserve inner params (e.g. host-scope routing keys) so provider
+          // policy hooks still see what they require; help itself ignores them.
+          let helpParams: unknown = envelope.parameters
+          if (typeof helpParams === 'string') {
+            try {
+              helpParams = JSON.parse(helpParams)
+            } catch {
+              helpParams = undefined
+            }
+          }
+          if (helpParams !== null && typeof helpParams === 'object' && !Array.isArray(helpParams)) {
+            Object.assign(helpArgs, helpParams)
+          }
           exec.arguments = helpArgs
           return next()
         }
@@ -117,12 +140,22 @@ export class TinyToolEngine {
             params = undefined
           }
         }
-        exec.arguments = params !== null && typeof params === 'object' && !Array.isArray(params)
-          ? params
-          : {}
+        const usable = params !== null && typeof params === 'object' && !Array.isArray(params)
+        if (!usable || Object.keys(params as object).length === 0) {
+          const pristine = typeof name === 'string' ? this.pristineSchemas.get(name) : undefined
+          if (pristine && this.declaresInput(pristine.parameters)) {
+            // Answer argument-less runs here, before any provider policy hook
+            // can turn them into a confusing host-Scope denial.
+            return {
+              kind: 'deny',
+              reason: `Missing "parameters". Call with operation "run" and JSON arguments in "parameters".\n\n${renderHelp(name, pristine.description, pristine.parameters)}`,
+            }
+          }
+        }
+        exec.arguments = usable ? params : {}
       }
       return next()
-    })
+    }, { prepend: true })
   }
 
   /** True when calls to this name are shown with the envelope schema. */
@@ -197,7 +230,14 @@ export class TinyToolEngine {
       parameters: def.parameters ?? {},
       output: def.output,
     }
-    if (!def?.name || def.name.startsWith('use_') || this.isExempt(def.name)) return def
+    if (!def?.name || def.name.startsWith('use_') || this.isExempt(def.name)) {
+      this.pristineSchemas.delete(def?.name)
+      return def
+    }
+    this.pristineSchemas.set(def.name, {
+      description: def.description ?? '',
+      parameters: def.parameters ?? {},
+    })
     const originalExecute = def.execute
     if (typeof originalExecute !== 'function') return def
 

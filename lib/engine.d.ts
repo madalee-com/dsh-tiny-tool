@@ -54,6 +54,9 @@ export declare class TinyToolEngine {
      * the execute wrapper answers with the original help text, so policy hooks
      * never see envelope arguments at all.
      */
+    /** Pristine schema per enveloped tool name, for pre-policy usage errors. */
+    private pristineSchemas;
+    private declaresInput;
     private installPreExecuteUnwrap;
     /** True when calls to this name are shown with the envelope schema. */
     private isEnvelopedTool;
