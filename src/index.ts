@@ -66,11 +66,7 @@ function normalizeConfig(config: unknown): TinyToolConfig {
 }
 
 export function apply(ctx: Context, config: TinyToolConfig = {}) {
-  const raw = (config ?? {}) as Record<string, unknown>
   const snapshot = normalizeConfig(config)
-  console.error(
-    `[dsh-tiny-tool] apply: rawKeys=${Object.keys(raw).join(',')} snapshot=${JSON.stringify(snapshot)}`,
-  )
   const engine = new TinyToolEngine(ctx, snapshot)
   provideTinyToolRemote(ctx, engine)
   return engine

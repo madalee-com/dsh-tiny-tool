@@ -38,7 +38,6 @@ export declare class TinyToolEngine {
     private readonly hiddenPatterns;
     /** Pristine `definitions` per tools service, so plugin restarts re-patch the base once. */
     private static readonly pristineDefinitions;
-    private static firstProjectionLogged;
     /** Last full tool catalog (including hidden tools), for the settings page. */
     catalog: Array<{
         name: string;
